@@ -19,6 +19,25 @@ const TEXT_PAD_Y = 2;
 const TEXT_SLOP = 3;
 /** Time constant (ms) of the easing that glides the reticle toward its goal. */
 const EASE_MS = 70;
+/**
+ * The afterimages trailing the reticle. Each chases the one before it (the first chases the reticle)
+ * with the given easing time constant, and is drawn dimmer and blurrier than the last.
+ */
+const GHOSTS = [
+  { tau: 60, opacity: 0.46, blur: 1.5 },
+  { tau: 60, opacity: 0.3, blur: 3 },
+  { tau: 60, opacity: 0.16, blur: 5 },
+];
+/** Distance (px) over which an afterimage fades in as it separates from the reticle. */
+const GHOST_FADE_PX = 10;
+/** Distance (px) the pointer must be from the reticle before the connecting streak starts to show. */
+const STREAK_MIN_PX = 8;
+/** Distance (px) over which the connecting streak reaches full strength. */
+const STREAK_FADE_PX = 50;
+/** Peak opacity of the connecting streak (kept low so it stays subtle). */
+const STREAK_OPACITY = 0.75;
+/** Width (px) of the streak's fat end, at the reticle; it tapers to a point at the pointer. */
+const STREAK_BASE_PX = 26;
 
 /**
  * Position, size and corner radius of the reticle, in viewport pixels.
@@ -49,6 +68,8 @@ interface FxState {
   raf: number;
   last: number;
   cur: Box;
+  /** Positions of the afterimages, in the same order as {@link GHOSTS}. */
+  ghosts: Box[];
 }
 
 /**
@@ -79,7 +100,10 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
     raf: 0,
     last: 0,
     cur: { x: -100, y: -100, w: FREE_SIZE, h: FREE_SIZE, r: FREE_SIZE / 2 },
+    ghosts: GHOSTS.map(() => ({ x: -100, y: -100, w: FREE_SIZE, h: FREE_SIZE, r: FREE_SIZE / 2 })),
   });
+  const ghostRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const streakRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = elRef.current;
@@ -128,7 +152,8 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       const dt = s.last ? Math.min(64, t - s.last) : 16;
       s.last = t;
       const g = goal();
-      const k = s.snap || reduceMotion ? 1 : 1 - Math.exp(-dt / EASE_MS);
+      const snapped = s.snap;
+      const k = snapped || reduceMotion ? 1 : 1 - Math.exp(-dt / EASE_MS);
       s.snap = false;
       const c = s.cur;
       c.x += (g.x - c.x) * k;
@@ -140,7 +165,73 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       el.style.width = `${c.w}px`;
       el.style.height = `${c.h}px`;
       el.style.borderRadius = `${c.r}px`;
+      if (!reduceMotion) updateTrail(c, dt, snapped);
       s.raf = requestAnimationFrame(frame);
+    };
+
+    /**
+     * Updates the three afterimages and the streak joining the pointer to the reticle.
+     *
+     * @param c - The reticle's current box.
+     * @param dt - Milliseconds since the previous frame.
+     * @param snapped - True on the first frame after the reticle (re)appears, so nothing trails from a stale spot.
+     */
+    const updateTrail = (c: Box, dt: number, snapped: boolean) => {
+      const cx = c.x + c.w / 2;
+      const cy = c.y + c.h / 2;
+
+      //=-- Afterimages: each chases the previous one, so they string out behind a moving reticle and
+      //=-- collapse onto it (and fade out) at rest.
+      let prev: Box = c;
+      GHOSTS.forEach((spec, i) => {
+        const gb = s.ghosts[i];
+        const node = ghostRefs.current[i];
+        const k = snapped ? 1 : 1 - Math.exp(-dt / spec.tau);
+        gb.x += (prev.x - gb.x) * k;
+        gb.y += (prev.y - gb.y) * k;
+        gb.w += (prev.w - gb.w) * k;
+        gb.h += (prev.h - gb.h) * k;
+        gb.r += (prev.r - gb.r) * k;
+        if (node) {
+          const d = Math.hypot(gb.x + gb.w / 2 - cx, gb.y + gb.h / 2 - cy);
+          node.style.transform = `translate3d(${gb.x}px, ${gb.y}px, 0)`;
+          node.style.width = `${gb.w}px`;
+          node.style.height = `${gb.h}px`;
+          node.style.borderRadius = `${gb.r}px`;
+          node.style.opacity = String(spec.opacity * Math.min(1, d / GHOST_FADE_PX));
+        }
+        prev = gb;
+      });
+
+      //=-- Streak: a thin line from the real pointer to the reticle's centre, shown only while the
+      //=-- reticle is not around the pointer (it is lagging, or has snapped onto a target away from it).
+      const streak = streakRef.current;
+      if (streak) {
+        const dx = cx - s.px;
+        const dy = cy - s.py;
+        const dist = Math.hypot(dx, dy);
+        const inside = s.px >= c.x && s.px <= c.x + c.w && s.py >= c.y && s.py <= c.y + c.h;
+        const strength = inside ? 0 : Math.min(1, Math.max(0, (dist - STREAK_MIN_PX) / STREAK_FADE_PX));
+        streak.style.opacity = String(strength * STREAK_OPACITY);
+        if (strength > 0) {
+          //=-- A cone: point at the pointer, fat end (about the reticle's width) at the reticle.
+          streak.style.width = `${dist}px`;
+          const h = Math.min(STREAK_BASE_PX, c.w, c.h);
+          streak.style.height = `${h}px`;
+          //=-- Pivot is the top-left corner, so: lift by half the height (putting the cone's point on the
+          //=-- line's axis), rotate about the pointer, then move to the pointer. Using translateY(-50%) with
+          //=-- a left-centre pivot shifted the cone sideways by an angle-dependent amount.
+          streak.style.transform = `translate3d(${s.px}px, ${s.py}px, 0) rotate(${Math.atan2(dy, dx)}rad) translateY(${-h / 2}px)`;
+        }
+      }
+    };
+
+    /**
+     * Hides the afterimages and streak immediately (used when the reticle itself hides).
+     */
+    const hideTrail = () => {
+      ghostRefs.current.forEach((node) => node && (node.style.opacity = "0"));
+      if (streakRef.current) streakRef.current.style.opacity = "0";
     };
 
     /**
@@ -197,7 +288,10 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       s.visible = visible;
       el.dataset.visible = String(visible);
       //=-- Never come back from hidden (focus lost, mouse left) still showing a stale press.
-      if (!visible) release();
+      if (!visible) {
+        release();
+        hideTrail();
+      }
       if (visible && !s.raf) s.raf = requestAnimationFrame(frame);
     };
 
@@ -369,24 +463,61 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
   }, [focused]);
 
   return (
-    <div
-      ref={elRef}
-      aria-hidden="true"
-      data-visible="false"
-      data-mode="free"
-      data-pressed="false"
-      className="cursor-fx group pointer-events-none fixed top-0 left-0 z-70 opacity-0 transition-opacity duration-150 will-change-transform data-[visible=true]:opacity-100"
-      style={{ width: FREE_SIZE, height: FREE_SIZE, borderRadius: FREE_SIZE / 2 }}
-    >
-      <div className="absolute inset-0 rounded-[inherit] border-[1.5px] border-primary bg-accent/5 shadow-[0_0_10px_rgba(124,58,237,0.75),0_0_26px_rgba(34,211,238,0.22),inset_0_0_10px_rgba(124,58,237,0.3)] transition-[background-color,border-color,box-shadow] duration-150 group-data-[mode=target]:border-accent/60 group-data-[mode=target]:bg-primary/10 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! group-data-[pressed=true]:shadow-[0_0_12px_oklch(70%_0.27_330/0.9),0_0_32px_oklch(70%_0.27_330/0.55),inset_0_0_14px_oklch(70%_0.27_330/0.35)]!">
-        {/*=-- Free mode: a slowly spinning dashed ring inside the reticle. */}
-        <span className="absolute inset-1 animate-spin rounded-full border border-dashed border-accent/70 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! transition-opacity duration-150 [animation-duration:5s] group-data-[mode=target]:opacity-0" />
-        {/*=-- Target mode: cyan corner brackets that frame the hovered element. */}
-        <span className="absolute -top-0.5 -left-0.5 size-2 rounded-tl-[3px] border-t-2 border-l-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
-        <span className="absolute -top-0.5 -right-0.5 size-2 rounded-tr-[3px] border-t-2 border-r-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
-        <span className="absolute -bottom-0.5 -left-0.5 size-2 rounded-bl-[3px] border-b-2 border-l-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
-        <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-br-[3px] border-r-2 border-b-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
+    <>
+      {/*=-- Afterimages and the pointer-to-reticle streak. Positioned each frame by the animation loop; they sit just under the reticle. */}
+      {GHOSTS.map((spec, i) => (
+        <div
+          key={i}
+          ref={(node) => {
+            ghostRefs.current[i] = node;
+          }}
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 z-69 border-[1.5px] border-primary bg-primary/10 opacity-0 shadow-[0_0_12px_rgba(124,58,237,0.6)]"
+          style={{ filter: `blur(${spec.blur}px)` }}
+        />
+      ))}
+      {/*=-- Cone streak. The blur sits on this outer box and the clip-path on the inner one, because a
+          filter is applied before clip-path: blurring and clipping the same element would cut the blur off. */}
+      <div
+        ref={streakRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed top-0 left-0 z-69 origin-top-left opacity-0"
+        style={{ filter: "blur(3px)" }}
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            clipPath: "polygon(0 50%, 100% 0, 100% 100%)",
+            background:
+              "linear-gradient(90deg, rgba(124,58,237,0) 0%, rgba(124,58,237,0.35) 55%, rgba(34,211,238,0.8) 100%)",
+          }}
+        />
+        {/*=-- Round cap: a circle centred on the cone's fat end (the reticle's centre), same colour as the
+            gradient's end, so the flat edge becomes an arc that matches the reticle's curve. */}
+        <div
+          className="absolute top-0 left-full aspect-square h-full -translate-x-1/2 rounded-full"
+          style={{ background: "rgba(34,211,238,0.8)" }}
+        />
       </div>
-    </div>
+      <div
+        ref={elRef}
+        aria-hidden="true"
+        data-visible="false"
+        data-mode="free"
+        data-pressed="false"
+        className="cursor-fx group pointer-events-none fixed top-0 left-0 z-70 opacity-0 transition-opacity duration-150 will-change-transform data-[visible=true]:opacity-100"
+        style={{ width: FREE_SIZE, height: FREE_SIZE, borderRadius: FREE_SIZE / 2 }}
+      >
+        <div className="absolute inset-0 rounded-[inherit] border-[1.5px] border-primary bg-accent/5 shadow-[0_0_10px_rgba(124,58,237,0.75),0_0_26px_rgba(34,211,238,0.22),inset_0_0_10px_rgba(124,58,237,0.3)] transition-[background-color,border-color,box-shadow] duration-150 group-data-[mode=target]:border-accent/60 group-data-[mode=target]:bg-primary/10 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! group-data-[pressed=true]:shadow-[0_0_12px_oklch(70%_0.27_330/0.9),0_0_32px_oklch(70%_0.27_330/0.55),inset_0_0_14px_oklch(70%_0.27_330/0.35)]!">
+          {/*=-- Free mode: a slowly spinning dashed ring inside the reticle. */}
+          <span className="absolute inset-1 animate-spin rounded-full border border-dashed border-accent/70 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! transition-opacity duration-150 [animation-duration:5s] group-data-[mode=target]:opacity-0" />
+          {/*=-- Target mode: cyan corner brackets that frame the hovered element. */}
+          <span className="absolute -top-0.5 -left-0.5 size-2 rounded-tl-[3px] border-t-2 border-l-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
+          <span className="absolute -top-0.5 -right-0.5 size-2 rounded-tr-[3px] border-t-2 border-r-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
+          <span className="absolute -bottom-0.5 -left-0.5 size-2 rounded-bl-[3px] border-b-2 border-l-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
+          <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-br-[3px] border-r-2 border-b-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
+        </div>
+      </div>
+    </>
   );
 }
