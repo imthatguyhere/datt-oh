@@ -7,6 +7,7 @@ import LogPanel from "./LogPanel";
 import ErrorPanel from "./ErrorPanel";
 import CleanupButton from "./CleanupButton";
 import ConfirmDialog from "./ConfirmDialog";
+import CursorFx from "./CursorFx";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
@@ -15,6 +16,22 @@ import {
   watchFocused,
   watchMaximized,
 } from "../lib/tauri";
+
+/** localStorage key remembering whether the cursor effects are on. */
+const FX_STORAGE_KEY = "datt-oh.cursorFx";
+
+/**
+ * Reads the saved cursor-effects preference; effects default to on.
+ *
+ * @returns `false` only if the user turned them off earlier.
+ */
+function readFxPref(): boolean {
+  try {
+    return localStorage.getItem(FX_STORAGE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Top-level layout: header, site/status column, log panel, action row, and footer.
@@ -35,6 +52,20 @@ export default function AppShell() {
   const [scrolled, setScrolled] = useState(false);
   const [focused, setFocused] = useState(true);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [fxEnabled, setFxEnabled] = useState(readFxPref);
+
+  /**
+   * Flips the cursor effects on/off and remembers the choice for the next launch.
+   */
+  const toggleFx = () => {
+    const next = !fxEnabled;
+    setFxEnabled(next);
+    try {
+      localStorage.setItem(FX_STORAGE_KEY, next ? "on" : "off");
+    } catch {
+      //=-- Storage unavailable; the choice just will not persist.
+    }
+  };
 
   //=-- Track window focus to draw the active-window border.
   useEffect(() => {
@@ -140,7 +171,7 @@ export default function AppShell() {
           scrolled ? "bg-base-100/95 shadow-lg shadow-black/40 backdrop-blur-md" : "bg-transparent"
         }`}
       >
-        <Header fullWidth={isMaximized} maximized={isMaximized} />
+        <Header fullWidth={isMaximized} maximized={isMaximized} fxEnabled={fxEnabled} onToggleFx={toggleFx} />
       </div>
 
       {phase === "loading" ? (
@@ -183,6 +214,8 @@ export default function AppShell() {
       )}
 
       <ConfirmDialog />
+
+      {fxEnabled && <CursorFx focused={focused} />}
 
       {/*=-- Subtle blurple frame while the window is focused (the window is frameless). Windows 11 rounds
           the corners of undecorated windows (8px), so the frame is rounded to match unless maximized. */}

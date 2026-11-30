@@ -41,9 +41,10 @@ export default function CopyButton({
       type="button"
       aria-label={label}
       title={copied ? "Copied!" : label}
-      disabled={!text}
-      onClick={() => void copy()}
-      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-base-300/60 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-30 ${
+      aria-disabled={!text}
+      tabIndex={text ? undefined : -1}
+      onClick={text ? () => void copy() : undefined}
+      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors not-aria-disabled:hover:bg-base-300/60 not-aria-disabled:hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-30 ${
         copied ? "text-success hover:text-success" : ""
       } ${className}`}
     >
