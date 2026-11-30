@@ -1,7 +1,7 @@
 {
   "name": "datt-oh",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.2.9",
   "description": "datt-oh — Datto RMM Agent Installer",
   "type": "module",
   "scripts": {
@@ -17,13 +17,13 @@
   "dependencies": {
     "@fontsource-variable/m-plus-1-code": "^5.3.1",
     "@fontsource-variable/m-plus-2": "^5.3.1",
-    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/api": "^2.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
