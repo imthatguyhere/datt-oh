@@ -48,12 +48,12 @@ export default function ResourceBadges({ active }: { active: boolean }) {
     };
   }, [active]);
 
-  const cpu = usage ? `${formatPercent(usage.cpuApp)} | ${formatPercent(usage.cpuTotal)} %` : `${NONE} | ${NONE} %`;
-  const ram = usage ? `${formatBytes(usage.ramApp)} | ${formatBytes(usage.ramTotal, 1)}` : `${NONE} | ${NONE}`;
+  const cpu = usage ? `${formatPercent(usage.cpuApp)} % | ${formatPercent(usage.cpuTotal)} %` : `${NONE} % | ${NONE} %`;
+  const ram = usage ? `${formatBytes(usage.ramApp)} | ${formatBytes(usage.ramTotal, 1)}` : `${NONE} B | ${NONE} B`;
   const gpu =
     usage && usage.gpuApp !== null && usage.gpuTotal !== null
-      ? `${formatPercent(usage.gpuApp)} | ${formatPercent(usage.gpuTotal)} %`
-      : `${NONE} | ${NONE} %`;
+      ? `${formatPercent(usage.gpuApp)} % | ${formatPercent(usage.gpuTotal)} %`
+      : `${NONE} % | ${NONE} %`;
 
   return (
     <div data-tauri-drag-region className="flex items-center gap-2">
