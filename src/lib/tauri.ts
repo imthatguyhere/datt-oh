@@ -1,13 +1,16 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   AppConfig,
   DownloadResult,
   InstallPlan,
   InstallRequest,
   InstallResult,
+  ResourceUsage,
   StartupContext,
+  VerifyResult,
 } from "./types";
 
 /**
@@ -25,8 +28,9 @@ export async function setWindowTitle(title: string): Promise<void> {
 }
 
 /**
- * Resizes the window's inner height to fit the content, keeping the current width and never
- * exceeding the available screen height. Skipped while maximized. Ignored outside Tauri.
+ * Grows the window's inner height when the content is taller than the window, keeping the current
+ * width and never exceeding the available screen height. It never shrinks the window, so changes
+ * to the content do not resize it down. Skipped while maximized. Ignored outside Tauri.
  *
  * @param height - Desired inner height in CSS pixels.
  */
@@ -36,6 +40,9 @@ export async function fitWindowHeight(height: number): Promise<void> {
     //=-- A maximized window keeps whatever size the user chose; fitting would un-maximize it.
     if (await win.isMaximized()) return;
     const capped = Math.min(Math.ceil(height), window.screen.availHeight);
+    //=-- Grow only: never shrink, so the window does not jump around as content changes.
+    //=-- The 1px slack avoids a grow loop from fractional heights now that the root is min-h-screen.
+    if (capped <= window.innerHeight + 1) return;
     await win.setSize(new LogicalSize(window.innerWidth, capped));
   } catch {
     //=-- Not running inside Tauri; nothing to resize.
@@ -50,6 +57,69 @@ export async function closeWindow(): Promise<void> {
     await getCurrentWindow().close();
   } catch (e) {
     console.warn("closeWindow failed:", e);
+  }
+}
+
+/**
+ * Registers a handler that runs whenever the window is asked to close (the close button, Alt+F4,
+ * the taskbar). The window stays open until the returned promise settles, then closes unless
+ * `preventClose` was called. Ignored outside Tauri.
+ *
+ * @param handler - Async handler; call `preventClose` to keep the window open.
+ * @returns An unsubscribe function.
+ */
+export async function onCloseRequested(
+  handler: (preventClose: () => void) => Promise<void>,
+): Promise<() => void> {
+  try {
+    return await getCurrentWindow().onCloseRequested(async (event) => {
+      await handler(() => event.preventDefault());
+    });
+  } catch (e) {
+    console.warn("onCloseRequested failed:", e);
+    return () => {};
+  }
+}
+
+/**
+ * Opens a URL in the computer's default browser. Only URLs allowed by the capability in
+ * `src-tauri/capabilities/default.json` work inside Tauri; elsewhere (plain browser) it opens a tab.
+ *
+ * @param url - The address to open.
+ */
+export async function openExternal(url: string): Promise<void> {
+  try {
+    await openUrl(url);
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
+/**
+ * Samples CPU, RAM and GPU usage for this app (including its subprocesses) and the whole machine.
+ *
+ * @returns The sample, or `null` when unavailable (outside Tauri, or the call failed).
+ */
+export async function getResourceUsage(): Promise<ResourceUsage | null> {
+  try {
+    return await invoke<ResourceUsage>("get_resource_usage");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Asks the OS whether the primary mouse button is physically down right now. Needed because a
+ * native window drag swallows the page's `mouseup`.
+ *
+ * @returns `true`/`false`, or `null` when the query is unavailable (outside Tauri or on error), in
+ * which case callers should stop polling and rely on other signals.
+ */
+export async function isLeftMouseDown(): Promise<boolean | null> {
+  try {
+    return await invoke<boolean>("is_left_mouse_down");
+  } catch {
+    return null;
   }
 }
 
@@ -107,6 +177,43 @@ export async function watchMaximized(onChange: (maximized: boolean) => void): Pr
 }
 
 /**
+ * Reports whether the window is focused now and whenever that changes. Combines the native
+ * window's focus events with the document's own focus/blur events, so a focus that lands while
+ * the window is still starting up is not missed. Works (DOM events only) outside Tauri.
+ *
+ * @param onChange - Called with the current focused state.
+ * @returns An unsubscribe function.
+ */
+export async function watchFocused(onChange: (focused: boolean) => void): Promise<() => void> {
+  let sawEvent = false;
+  const emit = (focused: boolean) => {
+    sawEvent = true;
+    onChange(focused);
+  };
+  const on = () => emit(true);
+  const off = () => emit(false);
+  window.addEventListener("focus", on);
+  window.addEventListener("blur", off);
+  let unlisten: () => void = () => {};
+
+  try {
+    const win = getCurrentWindow();
+    //=-- Subscribe first, then ask, so a change during the query is not lost.
+    unlisten = await win.onFocusChanged(({ payload }) => emit(payload));
+    const initial = (await win.isFocused()) || document.hasFocus();
+    if (!sawEvent) onChange(initial);
+  } catch {
+    if (!sawEvent) onChange(document.hasFocus());
+  }
+
+  return () => {
+    window.removeEventListener("focus", on);
+    window.removeEventListener("blur", off);
+    unlisten();
+  };
+}
+
+/**
  * Gets the app version as built into the binary (from Cargo.toml), not from the editable config.
  *
  * @returns The version string, e.g. "1.0.0".
@@ -143,6 +250,36 @@ export function loadConfig(configSource: string): Promise<AppConfig> {
  */
 export function downloadInstaller(url: string, savePath: string): Promise<DownloadResult> {
   return invoke<DownloadResult>("download_installer", { url, savePath });
+}
+
+/**
+ * Verifies a downloaded installer: SHA-256, optional expected-hash check, and Authenticode signature.
+ *
+ * @param savePath - Path of the downloaded installer.
+ * @param expectedSha256 - Configured expected hash, if any.
+ * @returns Hash, signature and pass/fail details.
+ */
+export function verifyInstaller(savePath: string, expectedSha256?: string): Promise<VerifyResult> {
+  return invoke<VerifyResult>("verify_installer", { savePath, expectedSha256 });
+}
+
+/**
+ * Reports whether an installer file already exists at the given path.
+ *
+ * @param savePath - Path to check.
+ * @returns `true` if a regular file exists there.
+ */
+export function installerExists(savePath: string): Promise<boolean> {
+  return invoke<boolean>("installer_exists", { savePath });
+}
+
+/**
+ * Deletes a leftover installer file.
+ *
+ * @param savePath - Path of the installer to delete.
+ */
+export function deleteInstaller(savePath: string): Promise<void> {
+  return invoke<void>("delete_installer", { savePath });
 }
 
 /**

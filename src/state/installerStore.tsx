@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -13,6 +14,7 @@ import type {
   InstallResult,
   SiteConfig,
   StartupContext,
+  VerifyResult,
 } from "../lib/types";
 import { extractErrorMessage } from "../lib/errors";
 import * as api from "../lib/tauri";
@@ -23,7 +25,9 @@ import * as api from "../lib/tauri";
 export type InstallPhase =
   | "loading"
   | "ready"
+  | "confirming"
   | "downloading"
+  | "verifying"
   | "running"
   | "complete"
   | "failed";
@@ -43,7 +47,65 @@ export interface LogEntry {
   message: string;
 }
 
+/**
+ * A yes/no question shown in a modal dialog.
+ */
+export interface ConfirmRequest {
+  title: string;
+  message: string;
+  /** Label/value rows shown under the message. */
+  details?: { label: string; value: string }[];
+  /** Highlighted warnings (e.g. an unsigned installer), shown above the details. */
+  warnings?: string[];
+  confirmLabel: string;
+  cancelLabel: string;
+  /** Styles the confirm button as destructive (red). */
+  danger?: boolean;
+  /** Shows only the confirm button, as an acknowledgement of information rather than a question. */
+  notice?: boolean;
+  /** Counts down this many seconds on the confirm button (` [Ns]`), then answers yes by itself. */
+  autoAcknowledgeSeconds?: number;
+}
+
 let nextLogId = 1;
+
+/**
+ * Builds the warning lines shown in a run confirmation for a verified installer.
+ *
+ * @param v - The verification result.
+ * @returns Warning messages; empty when nothing needs flagging.
+ */
+function verifyWarnings(v: VerifyResult): string[] {
+  const warnings: string[] = [];
+  if (v.signatureStatus !== "Valid") {
+    warnings.push(
+      v.signatureStatus === "NotChecked"
+        ? "The digital signature could not be checked."
+        : `The digital signature is not valid (${v.signatureStatus}).`,
+    );
+  }
+  if (v.sha256Matches === null) {
+    warnings.push("No expected SHA-256 is configured, so the hash was not compared.");
+  }
+  return warnings;
+}
+
+/**
+ * Builds the detail rows shown in a confirmation for a verified installer.
+ *
+ * @param savePath - Path of the installer file.
+ * @param v - The verification result.
+ * @returns Label/value rows (file, size, hash, signature).
+ */
+function verifyDetails(savePath: string, v: VerifyResult): { label: string; value: string }[] {
+  return [
+    { label: "File", value: savePath },
+    { label: "Size", value: `${v.fileSize.toLocaleString()} bytes` },
+    { label: "SHA-256", value: v.sha256 },
+    { label: "Signature", value: v.signatureStatus },
+    ...(v.signer ? [{ label: "Signed by", value: v.signer }] : []),
+  ];
+}
 
 /**
  * Everything the installer context exposes to components.
@@ -58,9 +120,12 @@ interface InstallerContextValue {
   plan: InstallPlan | null;
   result: InstallResult | null;
   logs: LogEntry[];
+  confirm: ConfirmRequest | null;
+  answerConfirm: (yes: boolean) => void;
   selectSite: (id: string) => void;
   install: () => Promise<void>;
   reset: () => void;
+  cleanup: () => Promise<void>;
 }
 
 /**
@@ -86,6 +151,38 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
   const [plan, setPlan] = useState<InstallPlan | null>(null);
   const [result, setResult] = useState<InstallResult | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const confirmResolver = useRef<((yes: boolean) => void) | null>(null);
+  //=-- Mirrors `phase` for the window-close handler, which is registered once and must not go stale.
+  const phaseRef = useRef<InstallPhase>("loading");
+  phaseRef.current = phase;
+  //=-- True while the exit prompt is open, so a second close request cannot stack another dialog.
+  const exitPrompting = useRef(false);
+
+  /**
+   * Shows a yes/no dialog and waits for the answer.
+   *
+   * @param request - The question to show.
+   * @returns `true` for yes, `false` for no.
+   */
+  const ask = useCallback((request: ConfirmRequest) => {
+    return new Promise<boolean>((resolve) => {
+      confirmResolver.current = resolve;
+      setConfirm(request);
+    });
+  }, []);
+
+  /**
+   * Answers the open dialog and closes it.
+   *
+   * @param yes - The user's answer.
+   */
+  const answerConfirm = useCallback((yes: boolean) => {
+    const resolve = confirmResolver.current;
+    confirmResolver.current = null;
+    setConfirm(null);
+    resolve?.(yes);
+  }, []);
 
   /**
    * Appends a timestamped entry to the on-screen log.
@@ -94,16 +191,182 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
    * @param message - Text to show.
    */
   const addLog = useCallback((level: LogLevel, message: string) => {
-    setLogs((prev) => [
-      ...prev,
-      {
-        id: nextLogId++,
-        time: new Date().toLocaleTimeString(),
-        level,
-        message,
-      },
-    ]);
+    //=-- Build the entry (and take its id) outside the state updater: React may run an updater more
+    //=-- than once (StrictMode, queued-update replays), and an impure id there yields duplicate keys.
+    const entry: LogEntry = {
+      id: nextLogId++,
+      time: new Date().toLocaleTimeString(),
+      level,
+      message,
+    };
+    setLogs((prev) => [...prev, entry]);
   }, []);
+
+  /**
+   * Offers to delete the installer file at `savePath`. Does nothing when no file is there. Leaves
+   * the install phase untouched, and never throws: a failure is logged and counts as "kept".
+   *
+   * @param savePath - Path of the installer file.
+   * @param message - Question text shown in the dialog.
+   * @returns `"none"` (no file), `"deleted"`, or `"kept"` (declined or the delete failed).
+   */
+  const promptDeleteInstaller = useCallback(
+    async (savePath: string, message: string): Promise<"none" | "deleted" | "kept"> => {
+      try {
+        if (!(await api.installerExists(savePath))) return "none";
+        const deleteOk = await ask({
+          title: "Delete the downloaded installer?",
+          message,
+          details: [{ label: "File", value: savePath }],
+          confirmLabel: "Yes, delete",
+          cancelLabel: "No, keep it",
+          danger: true,
+        });
+        if (!deleteOk) {
+          addLog("info", `Kept the installer at ${savePath}`);
+          return "kept";
+        }
+        await api.deleteInstaller(savePath);
+        addLog("success", `Deleted ${savePath}`);
+        return "deleted";
+      } catch (e) {
+        addLog("error", `Could not clean up the installer: ${extractErrorMessage(e)}`);
+        return "kept";
+      }
+    },
+    [addLog, ask],
+  );
+
+  /**
+   * Runs the installer at `savePath`, records the outcome in the phase, result and log, then offers
+   * to delete the installer file whether the install succeeded or failed.
+   *
+   * @param savePath - Path of the installer executable.
+   * @param args - Command-line arguments for the installer.
+   * @param successCodes - Exit codes treated as success.
+   */
+  const runAt = useCallback(
+    async (savePath: string, args: string[], successCodes: number[]) => {
+      setPhase("running");
+      addLog("info", "Running installer...");
+      let succeeded = false;
+      try {
+        const res = await api.runInstaller(savePath, args, successCodes);
+        setResult(res);
+
+        if (res.success) {
+          succeeded = true;
+          const reboot = res.rebootRequired ? " — a reboot may be required" : "";
+          addLog(
+            "success",
+            `Installer finished successfully (exit code ${res.exitCode ?? "n/a"})${reboot}`,
+          );
+          setPhase("complete");
+        } else {
+          const msg = `Installer exited with code ${res.exitCode ?? "unknown"}.`;
+          addLog("error", msg);
+          setError(msg);
+          setPhase("failed");
+        }
+      } catch (e) {
+        //=-- The installer could not even be launched (e.g. elevation required).
+        const msg = extractErrorMessage(e);
+        addLog("error", `Install failed: ${msg}`);
+        setError(msg);
+        setPhase("failed");
+      }
+
+      await promptDeleteInstaller(
+        savePath,
+        succeeded
+          ? "The install finished. Delete the installer file?"
+          : "The install failed. Delete the installer file? Keep it if you want to retry.",
+      );
+    },
+    [addLog, promptDeleteInstaller],
+  );
+
+  /**
+   * Handles an installer left on disk from an earlier run: verifies it, shows its details, and
+   * asks to install it or (if declined) delete it. Declining both keeps the file. A file whose
+   * hash does not match the configured value is never offered for install, only for deletion.
+   * Used at startup and again when Install Agent is pressed.
+   *
+   * @param savePath - Where the installer would be saved; falsy skips the check.
+   * @param extraArgs - Extra installer arguments to pass if the user runs the existing file.
+   * @param cfg - The loaded config (expected hash, success codes).
+   * @param isCancelled - Reports whether the calling effect was cancelled.
+   * @returns `"none"` (no file / no path), `"ran"` (user ran it), `"deleted"`, `"kept"` (declined
+   * both), or `"cancelled"` (the calling effect was cancelled mid-check).
+   */
+  const handleExistingInstaller = useCallback(
+    async (
+      savePath: string | null | undefined,
+      extraArgs: string[],
+      cfg: AppConfig,
+      isCancelled: () => boolean,
+    ): Promise<"none" | "ran" | "deleted" | "kept" | "cancelled"> => {
+      if (!savePath) {
+        addLog("info", "No installer save path is configured; skipping the leftover-installer check.");
+        return "none";
+      }
+      const exists = await api.installerExists(savePath);
+      if (isCancelled()) return "cancelled";
+      if (!exists) {
+        addLog("info", `No existing installer at ${savePath}`);
+        return "none";
+      }
+
+      addLog("info", `Found an existing installer at ${savePath}`);
+      setPhase("verifying");
+      const v = await api.verifyInstaller(savePath, cfg.installer.sha256);
+      if (isCancelled()) return "cancelled";
+      addLog("info", `SHA-256: ${v.sha256}`);
+      addLog(
+        v.signatureStatus === "Valid" ? "success" : "info",
+        `Signature: ${v.signatureStatus}${v.signer ? ` (${v.signer})` : ""}`,
+      );
+
+      setPhase("confirming");
+      if (v.passed) {
+        const installOk = await ask({
+          title: "Installer already downloaded",
+          message: "An installer from an earlier run is on disk. Run it now?",
+          warnings: verifyWarnings(v),
+          details: verifyDetails(savePath, v),
+          confirmLabel: "Yes, install",
+          cancelLabel: "No",
+        });
+        if (installOk) {
+          const args = [...new Set(extraArgs)];
+          await runAt(savePath, args, cfg.installer.successExitCodes ?? [0, 3010]);
+          return "ran";
+        }
+      } else {
+        const msg = `Existing installer SHA-256 ${v.sha256} does not match the configured value.`;
+        addLog("error", msg);
+      }
+
+      const deleteOk = await ask({
+        title: "Delete the downloaded installer?",
+        message: v.passed
+          ? "The installer will be kept unless you delete it."
+          : "This file does not match the configured SHA-256 and should not be run. Delete it?",
+        details: verifyDetails(savePath, v),
+        confirmLabel: "Yes, delete",
+        cancelLabel: "Keep it",
+      });
+      if (deleteOk) {
+        await api.deleteInstaller(savePath);
+        addLog("success", `Deleted ${savePath}`);
+      } else {
+        addLog("info", `Kept the existing installer at ${savePath}`);
+      }
+      setPhase("ready");
+      return deleteOk ? "deleted" : "kept";
+    },
+    [addLog, ask, runAt],
+  );
 
   //=-- Load startup context and config on mount.
   useEffect(() => {
@@ -144,6 +407,23 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
 
         addLog("success", `Loaded config with ${cfg.sites.length} site(s)`);
         setPhase("ready");
+
+        //=-- A leftover installer is offered for install/delete before the user picks a site.
+        try {
+          await handleExistingInstaller(
+            ctx.savePath ?? cfg.installer.defaultSavePath,
+            ctx.extraArgs,
+            cfg,
+            () => cancelled,
+          );
+        } catch (e) {
+          //=-- A problem with the leftover file must not look like a config failure.
+          if (cancelled) return;
+          const msg = extractErrorMessage(e);
+          addLog("error", `Could not handle the existing installer: ${msg}`);
+          setError(msg);
+          setPhase("failed");
+        }
       } catch (e) {
         if (cancelled) return;
         const msg = extractErrorMessage(e);
@@ -157,7 +437,74 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [addLog]);
+  }, [addLog, handleExistingInstaller]);
+
+  //=-- On window close, offer to delete an installer still on disk. The window waits for this handler,
+  //=-- then closes. Skipped while a step is active (never delete under a running install/download) or
+  //=-- while another dialog is already asking about the file. Failures are logged and never block exit.
+  useEffect(() => {
+    const savePath = startup?.savePath ?? config?.installer.defaultSavePath;
+    if (!savePath) return;
+
+    let disposed = false;
+    let unlisten: () => void = () => {};
+
+    void api
+      .onCloseRequested(async (preventClose) => {
+        if (exitPrompting.current) {
+          preventClose();
+          return;
+        }
+        const p = phaseRef.current;
+        if (p === "downloading" || p === "verifying" || p === "running") return;
+        if (confirmResolver.current) return;
+
+        exitPrompting.current = true;
+        try {
+          await promptDeleteInstaller(savePath, "The installer is still on disk. Delete it before closing?");
+        } finally {
+          exitPrompting.current = false;
+        }
+      })
+      .then((u) => {
+        if (disposed) u();
+        else unlisten = u;
+      });
+
+    return () => {
+      disposed = true;
+      unlisten();
+    };
+  }, [startup, config, promptDeleteInstaller]);
+
+  /**
+   * Manual cleanup (paint-brush button): offers to delete the installer file at the save path, and logs
+   * when there is nothing to delete.
+   */
+  const cleanup = useCallback(async () => {
+    const savePath = startup?.savePath ?? config?.installer.defaultSavePath;
+    if (!savePath) {
+      addLog("info", "No installer save path is configured; nothing to clean up.");
+      return;
+    }
+    const outcome = await promptDeleteInstaller(
+      savePath,
+      "Delete the installer file left over from an earlier install?",
+    );
+    if (outcome === "none") {
+      addLog("info", `Nothing to clean up at ${savePath}`);
+      //=-- Tell the user, and let the notice dismiss itself after 15 s (the dialog cancels its own timer on early close).
+      await ask({
+        title: "Nothing to clean up",
+        message: "No installer file was found at the save path, so there is nothing to delete.",
+        details: [{ label: "File", value: savePath }],
+        confirmLabel: "Acknowledge",
+        cancelLabel: "",
+        notice: true,
+        autoAcknowledgeSeconds: 15,
+      });
+    }
+  }, [startup, config, addLog, ask, promptDeleteInstaller]);
 
   const selectedSite = useMemo(
     () => config?.sites.find((loc) => loc.id === selectedSiteId) ?? null,
@@ -178,8 +525,8 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * Runs the install: build the plan, download the installer, run it, and update the phase
-   * and log as each step completes or fails.
+   * Runs the install: build the plan, ask to proceed, download, verify, ask again, then run it,
+   * updating the phase and log as each step completes, is declined, or fails.
    */
   const install = useCallback(async () => {
     if (!selectedSiteId) {
@@ -204,39 +551,78 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       addLog("info", `Installer URL: ${p.installerUrl}`);
       addLog("info", `Save path: ${p.savePath}`);
 
-      //=-- 2. Download.
+      //=-- 1b. An installer already on disk is offered first. If the user runs it, we are done; if
+      //=-- they delete it or decline both, the flow continues and a fresh download replaces the file.
+      if (config) {
+        const existing = await handleExistingInstaller(p.savePath, p.installerArgs, config, () => false);
+        if (existing === "ran") return;
+      }
+
+      //=-- 2. Confirm before anything is downloaded.
+      setPhase("confirming");
+      const startOk = await ask({
+        title: "Install the Datto RMM agent?",
+        message:
+          "The installer will be downloaded and verified, and you will be asked again before it runs.",
+        details: [
+          { label: "Site", value: `${p.selectedSite.shortName} — ${p.selectedSite.displayName}` },
+          { label: "Site UID", value: p.selectedSite.siteUid },
+          { label: "Download from", value: p.installerUrl },
+        ],
+        confirmLabel: "Yes, download",
+        cancelLabel: "No",
+      });
+      if (!startOk) {
+        addLog("info", "Install cancelled before download.");
+        setPhase("ready");
+        return;
+      }
+
+      //=-- 3. Download.
       setPhase("downloading");
       addLog("info", "Downloading installer...");
       const dl = await api.downloadInstaller(p.installerUrl, p.savePath);
       addLog("success", `Downloaded ${dl.fileSize} bytes in ${dl.durationMs} ms`);
 
-      //=-- 3. Run.
-      setPhase("running");
-      addLog("info", "Running installer...");
-      const successCodes = config?.installer.successExitCodes ?? [0, 3010];
-      const res = await api.runInstaller(p.savePath, p.installerArgs, successCodes);
-      setResult(res);
-
-      if (res.success) {
-        const reboot = res.rebootRequired ? " — a reboot may be required" : "";
-        addLog(
-          "success",
-          `Installer finished successfully (exit code ${res.exitCode ?? "n/a"})${reboot}`,
-        );
-        setPhase("complete");
-      } else {
-        const msg = `Installer exited with code ${res.exitCode ?? "unknown"}.`;
-        addLog("error", msg);
-        setError(msg);
-        setPhase("failed");
+      //=-- 4. Verify the downloaded file (hash, configured checksum, signature).
+      setPhase("verifying");
+      addLog("info", "Verifying installer...");
+      const v = await api.verifyInstaller(p.savePath, config?.installer.sha256);
+      addLog("info", `SHA-256: ${v.sha256}`);
+      addLog(
+        v.signatureStatus === "Valid" ? "success" : "info",
+        `Signature: ${v.signatureStatus}${v.signer ? ` (${v.signer})` : ""}`,
+      );
+      if (!v.passed) {
+        throw new Error(`Installer SHA-256 ${v.sha256} does not match the configured value.`);
       }
+      if (v.sha256Matches) addLog("success", "SHA-256 matches the configured value.");
+
+      //=-- 5. Confirm before running.
+      setPhase("confirming");
+      const runOk = await ask({
+        title: "Run the installer?",
+        message: "The download was verified. Run it now?",
+        warnings: verifyWarnings(v),
+        details: verifyDetails(p.savePath, v),
+        confirmLabel: "Yes, install",
+        cancelLabel: "No",
+      });
+      if (!runOk) {
+        addLog("info", `Install cancelled before running. The downloaded file was kept at ${p.savePath}`);
+        setPhase("ready");
+        return;
+      }
+
+      //=-- 6. Run.
+      await runAt(p.savePath, p.installerArgs, config?.installer.successExitCodes ?? [0, 3010]);
     } catch (e) {
       const msg = extractErrorMessage(e);
       addLog("error", `Install failed: ${msg}`);
       setError(msg);
       setPhase("failed");
     }
-  }, [selectedSiteId, config, addLog]);
+  }, [selectedSiteId, config, addLog, ask, runAt, handleExistingInstaller]);
 
   /**
    * Returns to the ready state, clearing the plan, result and error.
@@ -259,9 +645,12 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       plan,
       result,
       logs,
+      confirm,
+      answerConfirm,
       selectSite,
       install,
       reset,
+      cleanup,
     }),
     [
       phase,
@@ -273,9 +662,12 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       plan,
       result,
       logs,
+      confirm,
+      answerConfirm,
       selectSite,
       install,
       reset,
+      cleanup,
     ],
   );
 

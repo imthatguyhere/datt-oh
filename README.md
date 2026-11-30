@@ -11,6 +11,7 @@ Built with **Tauri v2**, **React**, **TypeScript**, **Vite**, **Tailwind CSS v4*
 - Tauri system prerequisites for Windows:
   - Microsoft C++ Build Tools (MSVC) or a MinGW-w64 GNU toolchain
   - [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (preinstalled on Windows 11)
+- Release builds (`npm run tauri build`) request Administrator elevation at launch (UAC prompt), because the Datto installer requires it. Dev builds (`npm run tauri dev`) do not, so the UI runs from a normal terminal, but clicking Install Agent there fails with os error 740; to test a real install, run the terminal as Administrator or use a release build.
 
 ## Building
 
@@ -69,7 +70,9 @@ datt-oh.exe
 datt-oh.exe /config=https://example.com/datto-config.json
 ```
 
-Shows the main window (titled from `app.title` in the config, automatically sized to fit its content, and frameless: drag any background area to move it, and use the green/yellow/red buttons at the top right to maximize, minimize, or close; `F11` toggles maximize, and `Esc` restores the window while maximized) with a site dropdown (starting on a `----------` placeholder, so the Install Agent button stays disabled until a valid site is chosen; `defaults.siteId` pre-selects a site) and status on the left and a live log panel on the right.
+Shows the main window (titled from `app.title` in the config, grows automatically if its content outgrows it but never shrinks on its own, and frameless: drag any background area to move it, and use the green/yellow/red buttons at the top right to maximize, minimize, or close; `F11` toggles maximize, and `Esc` restores the window while maximized) with a site dropdown (type to fuzzy-filter the list; starting on a `----------` placeholder, so the Install Agent button stays disabled until a valid site is chosen; `defaults.siteId` pre-selects a site) and status on the left and a live log panel on the right. Clicking **Install Agent** asks for confirmation (yes/no) before anything is downloaded; once the file is downloaded it is verified (SHA-256 hash, the optional `installer.sha256` checksum, and the Authenticode signature) and a second yes/no dialog shows the results (with warnings for an unsigned installer or a skipped checksum) before the installer is run. A hash that contradicts a configured `installer.sha256` aborts the install. Answering No at either step cancels cleanly (a downloaded file is kept on disk).
+
+On startup (and again when **Install Agent** is pressed), if an installer already exists at the save path (`/savepath` override, else `installer.defaultSavePath`), it is verified and a dialog shows its details (path, size, SHA-256, signature) and asks whether to run it. Answering No then asks whether to delete it (**Keep it** leaves the file untouched). A file whose hash contradicts `installer.sha256` is not offered for install, only for deletion. A themed neon cursor and a trailing reticle that frames whatever you hover replace the plain pointer; the fireworks button in the header cycles full effects, cursor only (muted purple button), and off (remembered between launches). The author credit at the bottom left of the footer is a link that opens the project's GitHub page in your default browser. Three badges at the bottom right of the footer show CPU (green), RAM (cyan) and GPU (magenta) usage as `this app | whole machine` (the app's figure includes its WebView2 subprocesses); hover one for its label. After the installer runs (whether it succeeds or fails) a dialog offers to delete the installer file. A glowing red paint-brush button (icon punched out in the background colour) at the left of the footer (tooltip "Cleanup Old Install Files") offers the same deletion on demand, after a confirmation; with no file to delete it shows a notice with an **Acknowledge [15s]** button that counts down and closes itself (closing it earlier cancels the timer). When the window is closed (close button, Alt+F4, taskbar) and an installer is still on disk, a dialog asks whether to delete it before exiting; this is skipped while a download, verification or install is running.
 
 ### Silent mode
 
@@ -79,7 +82,7 @@ datt-oh.exe -silent -site 77FORT -config C:\Path\config.json
 datt-oh.exe /mode=silent /site=77FORT
 ```
 
-Silent mode never shows a window. It resolves the site, downloads the installer, runs it, writes a log, and exits with a meaningful code.
+Silent mode never shows a window and asks no questions. It resolves the site, downloads the installer, verifies it (aborting with exit code `9` if a configured `installer.sha256` does not match), runs it, writes a log, and exits with a meaningful code.
 
 ### CLI arguments
 
@@ -147,24 +150,24 @@ flowchart LR
     J --> M[Run AgentSetup.exe with args]
 ```
 
-The **Rust backend is authoritative** for config loading, filesystem access, downloading, installer execution, and logging. The frontend never runs the installer directly.
+The **Rust backend is authoritative** for config loading, filesystem access, downloading, installer verification, installer execution, and logging. The frontend never runs the installer directly.
 
 ## Modules
 
 ### Frontend (`src/`)
 
 - `App.tsx`, `main.tsx` — entry point and provider wiring
-- `components/` — `AppShell`, `Header`, `SiteSelect`, `InstallerStatus`, `InstallButton`, `LogPanel`, `ErrorPanel`
-- `lib/` — `types`, `tauri` (command wrappers), `config`, `validation`, `installerArgs`, `errors`
+- `components/` — `AppShell`, `Header`, `SiteSelect`, `InstallerStatus`, `InstallButton`, `LogPanel`, `ErrorPanel`, `CopyButton`, `CleanupButton`, `ConfirmDialog`, `CursorFx`, `EffectsToggle`, `TooltipLayer`, `ResourceBadges`
+- `lib/` — `types`, `tauri` (command wrappers), `format` (byte/percent formatting), `config`, `validation`, `installerArgs`, `errors`
 - `state/installerStore` — React context + state machine
-- `styles.css` — warpburple theme (Tailwind v4 + daisyUI v5)
+- `styles.css` — warpburple theme (Tailwind v4 + daisyUI v5); fonts: M PLUS 2 (sans) and M PLUS 1 Code (mono) via Fontsource, bundled offline
 
 ### Backend (`src-tauri/src/`)
 
 - `main.rs` — binary entry point
 - `lib.rs` — silent-mode flow + Tauri builder
-- `commands/` — `config`, `installer`
-- `services/` — `arg_parser`, `config_loader`, `downloader`, `install_planner`, `process_runner`, `logging`
+- `commands/` — `config`, `installer`, `input`, `resources`
+- `services/` — `arg_parser`, `config_loader`, `downloader`, `verifier`, `install_planner`, `process_runner`, `logging`, `resource_monitor` (CPU/RAM/GPU sampling via `sysinfo` and the Windows performance counters)
 - `models/` — `config`, `installer`, `errors`, `startup`
 
 ## Tracked Software

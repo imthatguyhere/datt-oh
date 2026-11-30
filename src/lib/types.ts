@@ -29,7 +29,7 @@ export interface InstallerSection {
   defaultMode?: AppMode;
   /** Exit codes treated as success (default 0 and 3010). */
   successExitCodes?: number[];
-  /** Intended expected SHA-256 of the installer. Parsed but not currently verified. */
+  /** Expected SHA-256 of the installer; when set, a downloaded file with a different hash is rejected. */
   sha256?: string;
 }
 
@@ -117,6 +117,21 @@ export interface DownloadResult {
 }
 
 /**
+ * Outcome of verifying a downloaded installer.
+ */
+export interface VerifyResult {
+  fileSize: number;
+  sha256: string;
+  /** Whether the hash equals `installer.sha256`; `null` when none is configured. */
+  sha256Matches: boolean | null;
+  /** Authenticode status (`Valid`, `NotSigned`, ...) or `NotChecked`. */
+  signatureStatus: string;
+  signer: string | null;
+  /** `false` only when the file is unusable or a configured hash does not match. */
+  passed: boolean;
+}
+
+/**
  * Outcome of running the installer.
  */
 export interface InstallResult {
@@ -126,4 +141,19 @@ export interface InstallResult {
   stderr: string;
   durationMs: number;
   rebootRequired: boolean;
+}
+
+/**
+ * One CPU/RAM/GPU usage sample. "App" covers the main process and every process it started (for
+ * example WebView2); "total" is the whole machine. Percentages are of the whole machine (0-100),
+ * memory is in bytes (`ramCapacity` is the installed RAM), and the GPU values are `null` when GPU counters are unavailable.
+ */
+export interface ResourceUsage {
+  cpuApp: number;
+  cpuTotal: number;
+  ramApp: number;
+  ramTotal: number;
+  ramCapacity: number;
+  gpuApp: number | null;
+  gpuTotal: number | null;
 }

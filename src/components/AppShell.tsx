@@ -1,35 +1,122 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Header from "./Header";
 import SiteSelect from "./SiteSelect";
 import InstallerStatus from "./InstallerStatus";
 import InstallButton from "./InstallButton";
 import LogPanel from "./LogPanel";
 import ErrorPanel from "./ErrorPanel";
+import CleanupButton from "./CleanupButton";
+import ConfirmDialog from "./ConfirmDialog";
+import CursorFx from "./CursorFx";
+import ResourceBadges from "./ResourceBadges";
+import TooltipLayer from "./TooltipLayer";
+import type { FxMode } from "./EffectsToggle";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
+  openExternal,
   restoreIfMaximized,
   toggleMaximizeWindow,
+  watchFocused,
   watchMaximized,
 } from "../lib/tauri";
+
+/** The project page the footer credit links to (also the only URL the opener capability allows). */
+const PROJECT_URL = "https://github.com/imthatguyhere/datt-oh";
+
+/** Minimum time (ms, counted from page load) the loading spinner stays up, so it never just flashes. */
+const MIN_SPLASH_MS = 1500;
+
+/** localStorage key remembering the cursor-effects mode (`full`, `cursor` or `off`). */
+const FX_STORAGE_KEY = "datt-oh.cursorFx";
+
+/**
+ * Reads the saved cursor-effects mode. Anything unrecognised (including the older `"on"`) is `full`.
+ *
+ * @returns The saved mode, defaulting to `full`.
+ */
+function readFxPref(): FxMode {
+  try {
+    const saved = localStorage.getItem(FX_STORAGE_KEY);
+    return saved === "off" || saved === "cursor" ? saved : "full";
+  } catch {
+    return "full";
+  }
+}
 
 /**
  * Top-level layout: header, site/status column, log panel, action row, and footer.
  *
- * Also owns the native-window behaviour: it keeps the window as tall as the content,
+ * Also owns the native-window behaviour: it grows the window if the content outgrows it (never shrinks),
  * blocks drag-to-unmaximize while maximized, and handles the F11 / Esc shortcuts.
  *
  * The Site + Status column sets the row height; the log panel is absolutely positioned
  * in its cell (large screens) so it stretches to exactly that height.
+ *
+ * The root fills the window height and the footer uses `mt-auto`, so it stays at the bottom.
  *
  * @returns The page layout.
  */
 export default function AppShell() {
   const { phase } = useInstaller();
   const rootRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [focused, setFocused] = useState(true);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [fxMode, setFxMode] = useState<FxMode>(readFxPref);
+  //=-- True once the spinner has been up for MIN_SPLASH_MS since the page loaded.
+  const [splashDone, setSplashDone] = useState(() => performance.now() >= MIN_SPLASH_MS);
+
+  useEffect(() => {
+    if (splashDone) return;
+    const id = window.setTimeout(() => setSplashDone(true), Math.max(0, MIN_SPLASH_MS - performance.now()));
+    return () => window.clearTimeout(id);
+  }, [splashDone]);
+
+  /**
+   * Advances the cursor effects (full, then cursor only, then off) and remembers the choice for the next launch.
+   */
+  const cycleFx = () => {
+    const next: FxMode = fxMode === "full" ? "cursor" : fxMode === "cursor" ? "off" : "full";
+    setFxMode(next);
+    try {
+      localStorage.setItem(FX_STORAGE_KEY, next);
+    } catch {
+      //=-- Storage unavailable; the choice just will not persist.
+    }
+  };
+
+  //=-- The themed cursor (see styles.css) is applied by a class on <html> in both "full" and "cursor" modes.
+  useEffect(() => {
+    document.documentElement.classList.toggle("fx-cursor", fxMode !== "off");
+    return () => document.documentElement.classList.remove("fx-cursor");
+  }, [fxMode]);
+
+  //=-- Track window focus to draw the active-window border.
+  useEffect(() => {
+    let cancelled = false;
+    let unwatch: () => void = () => {};
+    void watchFocused(setFocused).then((un) => {
+      if (cancelled) un();
+      else unwatch = un;
+    });
+    return () => {
+      cancelled = true;
+      unwatch();
+    };
+  }, []);
+
+  //=-- Give the sticky header bar a background only once content scrolls under it; at rest it is
+  //=-- transparent so it does not draw a hard edge across the page gradient.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   //=-- Keep the native window exactly as tall as the content (re-fits as the log grows or text wraps).
-  //=-- The root must not stretch to the window height (no min-h-screen) or this would feed back.
+  //=-- The root is min-h-screen so the footer sticks to the bottom; that is safe because fitting only grows.
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -50,6 +137,7 @@ export default function AppShell() {
 
     void watchMaximized((m) => {
       maximized = m;
+      setIsMaximized(m);
     }).then((un) => {
       if (cancelled) un();
       else unwatch = un;
@@ -100,10 +188,18 @@ export default function AppShell() {
   }, []);
 
   return (
-    <div ref={rootRef} data-tauri-drag-region className="flex flex-col px-4 py-6 sm:px-8">
-      <Header />
+    <div ref={rootRef} data-tauri-drag-region className="flex min-h-screen flex-col px-4 pb-6 sm:px-8">
+      {/*=-- Sticky full-width bar: the header (and window controls) stay on top while the page scrolls. */}
+      <div
+        data-tauri-drag-region
+        className={`sticky top-0 z-40 -mx-4 mb-3 px-4 pb-3 pt-6 transition-[background-color,box-shadow] duration-200 sm:-mx-8 sm:px-8 ${
+          scrolled ? "bg-base-100/95 shadow-lg shadow-black/40 backdrop-blur-md" : "bg-transparent"
+        }`}
+      >
+        <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} />
+      </div>
 
-      {phase === "loading" ? (
+      {phase === "loading" || !splashDone ? (
         <div className="flex flex-col items-center justify-center gap-4 py-24 text-base-content/70">
           <span className="loading loading-spinner loading-lg text-primary" />
           <p>Loading configuration...</p>
@@ -128,19 +224,56 @@ export default function AppShell() {
             data-tauri-drag-region
             className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 pt-4 pb-4"
           >
-            <div className="text-sm text-base-content/60">
+            <div className="text-sm text-base-content/60 select-none">
               {phase === "ready" && "Select a site, then install."}
               {phase === "complete" && "Installation complete."}
               {phase === "failed" && "Review the error and log."}
-              {(phase === "downloading" || phase === "running") && "Please wait..."}
+              {(phase === "downloading" || phase === "verifying" || phase === "running") && "Please wait..."}
             </div>
             <InstallButton />
           </div>
         </>
       )}
 
-      <footer data-tauri-drag-region className="mx-auto w-full max-w-6xl border-t border-base-300 pt-4 text-center text-xs text-base-content/50">
-        By: Tyler Morrison (aka Imthatguyhere | ITGH)
+      {/*=-- Held back with the splash so a dialog (e.g. the leftover-installer prompt) never appears over the spinner. */}
+      {splashDone && <ConfirmDialog />}
+
+      <TooltipLayer />
+
+      {fxMode !== "off" && <CursorFx focused={focused} canDrag={!isMaximized} reticle={fxMode === "full"} />}
+
+      {/*=-- Subtle blurple frame while the window is focused (the window is frameless). Windows 11 rounds
+          the corners of undecorated windows (8px), so the frame is rounded to match unless maximized. */}
+      <div
+        aria-hidden="true"
+        style={isMaximized ? { inset: 1 } : undefined}
+        className={`pointer-events-none fixed inset-0 z-60 border border-primary/50 shadow-[inset_0_0_10px_rgba(124,58,237,0.15)] transition-opacity duration-150 ${
+          isMaximized ? "" : "rounded-lg"
+        } ${focused ? "opacity-100" : "opacity-0"}`}
+      />
+
+      <footer
+        data-tauri-drag-region
+        className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
+      >
+        {/*=-- Left: the cleanup button, then the credit. Right: the usage badges. */}
+        <div className="flex min-w-0 items-center gap-3">
+          <CleanupButton />
+          <span aria-hidden="true" className="h-5 w-px bg-linear-to-b from-transparent via-base-content/30 to-transparent" />
+          {/*=-- Not a drag region, so the credit text can be selected without dragging the window. */}
+          <a
+            href={PROJECT_URL}
+            data-tip="Open the project on GitHub"
+            onClick={(e) => {
+              e.preventDefault();
+              void openExternal(PROJECT_URL);
+            }}
+            className="transition-colors hover:text-accent hover:underline"
+          >
+            By: Tyler Morrison (aka Imthatguyhere | ITGH)
+          </a>
+        </div>
+        <ResourceBadges active={focused} />
       </footer>
     </div>
   );
