@@ -69,7 +69,7 @@ Precedence (highest first): CLI args → environment variables → `.env` → JS
 ## Build and release packaging
 
 - Frontend: `npm run build` runs `tsc` then `vite build`, emitting to `dist/`.
-- Backend: `cargo build` via `tauri build`. `build.rs` invokes `tauri_build::build()`.
+- Backend: `cargo build` via `tauri build`. `build.rs` invokes `tauri_build::try_build` with a custom Windows manifest (`src-tauri/windows-app-manifest.xml`) that sets `requestedExecutionLevel=requireAdministrator` (and keeps the Common-Controls v6 dependency), so the app elevates at launch and the spawned installer inherits admin rights (otherwise `Command::new` fails with os error 740).
 - `src-tauri/tauri.conf.json` wires `devUrl` (dev server) and `frontendDist: ../dist` (production).
 - `crate-type = ["lib", "staticlib"]` — `cdylib` is intentionally omitted because it triggers the GNU linker's export-ordinal limit on Windows.
 - Branding lives in `resources/`: `logo.webp` (square) is the header logo, favicon, and source for `npx tauri icon resources/logo.webp`, which generates the icons in `src-tauri/icons/`; `logo.ico` is then copied over `src-tauri/icons/icon.ico`. This is automated by `scripts/tauri.mjs` (the `tauri` npm script): on `dev`/`build` it hashes both logo files, compares against `src-tauri/target/.logo-hash`, and when they differ regenerates the icons, copies the `.ico`, and runs `cargo clean -p datt-oh` (Cargo does not detect icon-only changes because `generate_context!()` embeds them). `npm run sync` runs the version and icon steps without launching Tauri.
