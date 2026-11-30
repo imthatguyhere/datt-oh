@@ -4,6 +4,9 @@ A Windows desktop app for installing the **Datto RMM agent**. Choose a customer 
 
 Built with **Tauri v2**, **React**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **daisyUI v5**, and a **Rust** backend.
 
+<img width="1479" height="917" alt="image" src="https://github.com/user-attachments/assets/d8941809-3ec7-4c84-a8a9-37f1394da908" />
+
+
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) (npm)
