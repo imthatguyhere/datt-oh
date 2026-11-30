@@ -212,7 +212,7 @@ body {
   animation: fx-blink 280ms ease-out;
 }
 
-/* Glitching neon banner shown by FireworksShow. The 7 s life fits inside the ~11 s show; ::before and ::after
+/* Glitching neon banner shown by FireworksShow. The 9 s life fits inside the ~18 s show; ::before and ::after
    are RGB-split copies of the text (via data-text) that jitter through clipped slices. */
 .fx-banner {
   position: relative;
@@ -229,7 +229,7 @@ body {
     0 0 18px #d946ef,
     0 0 42px #8b5cf6,
     0 0 84px #22d3ee;
-  animation: fx-banner-life 7s ease-out both;
+  animation: fx-banner-life 9s ease-out both;
 }
 .fx-banner::before,
 .fx-banner::after {
