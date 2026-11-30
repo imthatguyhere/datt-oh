@@ -144,6 +144,15 @@ body {
   background-color: var(--color-base-300);
   color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
 }
+/* Muted, greyed-out variant of a tone (the effects toggle's middle "cursor only" state): a washed,
+   low-chroma fill with a weaker glow. Pair it with a tone class. */
+.fx-glow.fx-dim {
+  --fx: oklch(56% 0.09 293);
+  --fx-edge: oklch(49% 0.08 293);
+  box-shadow:
+    0 0 6px color-mix(in oklab, var(--fx) 45%, transparent),
+    0 0 14px color-mix(in oklab, var(--fx) 20%, transparent);
+}
 .fx-primary {
   --fx: var(--color-primary);
   --fx-edge: oklch(61% 0.23 293);

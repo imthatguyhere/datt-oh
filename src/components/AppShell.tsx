@@ -9,6 +9,7 @@ import CleanupButton from "./CleanupButton";
 import ConfirmDialog from "./ConfirmDialog";
 import CursorFx from "./CursorFx";
 import TooltipLayer from "./TooltipLayer";
+import type { FxMode } from "./EffectsToggle";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
@@ -18,19 +19,20 @@ import {
   watchMaximized,
 } from "../lib/tauri";
 
-/** localStorage key remembering whether the cursor effects are on. */
+/** localStorage key remembering the cursor-effects mode (`full`, `cursor` or `off`). */
 const FX_STORAGE_KEY = "datt-oh.cursorFx";
 
 /**
- * Reads the saved cursor-effects preference; effects default to on.
+ * Reads the saved cursor-effects mode. Anything unrecognised (including the older `"on"`) is `full`.
  *
- * @returns `false` only if the user turned them off earlier.
+ * @returns The saved mode, defaulting to `full`.
  */
-function readFxPref(): boolean {
+function readFxPref(): FxMode {
   try {
-    return localStorage.getItem(FX_STORAGE_KEY) !== "off";
+    const saved = localStorage.getItem(FX_STORAGE_KEY);
+    return saved === "off" || saved === "cursor" ? saved : "full";
   } catch {
-    return true;
+    return "full";
   }
 }
 
@@ -53,26 +55,26 @@ export default function AppShell() {
   const [scrolled, setScrolled] = useState(false);
   const [focused, setFocused] = useState(true);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [fxEnabled, setFxEnabled] = useState(readFxPref);
+  const [fxMode, setFxMode] = useState<FxMode>(readFxPref);
 
   /**
-   * Flips the cursor effects on/off and remembers the choice for the next launch.
+   * Advances the cursor effects (full, then cursor only, then off) and remembers the choice for the next launch.
    */
-  const toggleFx = () => {
-    const next = !fxEnabled;
-    setFxEnabled(next);
+  const cycleFx = () => {
+    const next: FxMode = fxMode === "full" ? "cursor" : fxMode === "cursor" ? "off" : "full";
+    setFxMode(next);
     try {
-      localStorage.setItem(FX_STORAGE_KEY, next ? "on" : "off");
+      localStorage.setItem(FX_STORAGE_KEY, next);
     } catch {
       //=-- Storage unavailable; the choice just will not persist.
     }
   };
 
-  //=-- The themed cursor (see styles.css) is applied by a class on <html> while the effects are on.
+  //=-- The themed cursor (see styles.css) is applied by a class on <html> in both "full" and "cursor" modes.
   useEffect(() => {
-    document.documentElement.classList.toggle("fx-cursor", fxEnabled);
+    document.documentElement.classList.toggle("fx-cursor", fxMode !== "off");
     return () => document.documentElement.classList.remove("fx-cursor");
-  }, [fxEnabled]);
+  }, [fxMode]);
 
   //=-- Track window focus to draw the active-window border.
   useEffect(() => {
@@ -178,7 +180,7 @@ export default function AppShell() {
           scrolled ? "bg-base-100/95 shadow-lg shadow-black/40 backdrop-blur-md" : "bg-transparent"
         }`}
       >
-        <Header fullWidth={isMaximized} maximized={isMaximized} fxEnabled={fxEnabled} onToggleFx={toggleFx} />
+        <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} />
       </div>
 
       {phase === "loading" ? (
@@ -221,7 +223,7 @@ export default function AppShell() {
 
       <TooltipLayer />
 
-      {fxEnabled && <CursorFx focused={focused} canDrag={!isMaximized} />}
+      {fxMode !== "off" && <CursorFx focused={focused} canDrag={!isMaximized} reticle={fxMode === "full"} />}
 
       {/*=-- Subtle blurple frame while the window is focused (the window is frameless). Windows 11 rounds
           the corners of undecorated windows (8px), so the frame is rounded to match unless maximized. */}

@@ -1,6 +1,6 @@
 import logo from "../../resources/logo.webp";
 import { useInstaller } from "../state/installerStore";
-import EffectsToggle from "./EffectsToggle";
+import EffectsToggle, { type FxMode } from "./EffectsToggle";
 import WindowControls from "./WindowControls";
 
 /**
@@ -10,20 +10,20 @@ import WindowControls from "./WindowControls";
  *
  * @param props.fullWidth - Drop the max-width cap (used while maximized) so the header spans the window.
  * @param props.maximized - Whether the window is maximized (drives the maximize/restore control).
- * @param props.fxEnabled - Whether the cursor effects are on (drives the effects toggle).
- * @param props.onToggleFx - Toggles the cursor effects.
+ * @param props.fxMode - The cursor-effects mode (drives the effects toggle).
+ * @param props.onCycleFx - Advances the cursor-effects mode.
  * @returns The header element.
  */
 export default function Header({
   fullWidth,
   maximized,
-  fxEnabled,
-  onToggleFx,
+  fxMode,
+  onCycleFx,
 }: {
   fullWidth: boolean;
   maximized: boolean;
-  fxEnabled: boolean;
-  onToggleFx: () => void;
+  fxMode: FxMode;
+  onCycleFx: () => void;
 }) {
   const { config, appVersion } = useInstaller();
   const title = config?.app?.title ?? "Datt-Oh!";
@@ -60,7 +60,7 @@ export default function Header({
           </span>
         )}
         <div className="flex items-center gap-2.5">
-          <EffectsToggle enabled={fxEnabled} onToggle={onToggleFx} />
+          <EffectsToggle mode={fxMode} onCycle={onCycleFx} />
           <span aria-hidden="true" className="h-5 w-px bg-linear-to-b from-transparent via-base-content/30 to-transparent" />
           <WindowControls maximized={maximized} />
         </div>

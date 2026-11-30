@@ -79,11 +79,21 @@ interface FxState {
  * mouse is outside it. Purely decorative: it never receives pointer events.
  *
  * @param props.focused - Whether the native window is focused (the reticle hides when it is not).
+ * @param props.reticle - Whether to draw the reticle, frame, afterimages and streak. When false only the
+ * press/drag handling runs (the themed cursor itself is plain CSS), so the grabbing fist still works.
  * @param props.canDrag - Whether pressing a drag region really drags the window (false while maximized);
  * when true, such a press also switches the themed cursor to the grabbing fist until the press ends.
  * @returns The overlay element.
  */
-export default function CursorFx({ focused, canDrag }: { focused: boolean; canDrag: boolean }) {
+export default function CursorFx({
+  focused,
+  canDrag,
+  reticle,
+}: {
+  focused: boolean;
+  canDrag: boolean;
+  reticle: boolean;
+}) {
   const elRef = useRef<HTMLDivElement>(null);
   const canDragRef = useRef(canDrag);
   canDragRef.current = canDrag;
@@ -279,7 +289,8 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
      * the animation loop to match.
      */
     const sync = () => {
-      const visible = focused && s.hasPointer && s.inside;
+      const active = focused && s.hasPointer && s.inside;
+      const visible = reticle && active;
       if (visible && !s.visible) {
         //=-- Coming back from hidden: jump to the pointer instead of gliding from a stale spot.
         s.snap = true;
@@ -288,10 +299,8 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       s.visible = visible;
       el.dataset.visible = String(visible);
       //=-- Never come back from hidden (focus lost, mouse left) still showing a stale press.
-      if (!visible) {
-        release();
-        hideTrail();
-      }
+      if (!active) release();
+      if (!visible) hideTrail();
       if (visible && !s.raf) s.raf = requestAnimationFrame(frame);
     };
 
@@ -394,6 +403,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
      * @param e - The keyboard event.
      */
     const onKey = (e: KeyboardEvent) => {
+      if (!reticle) return;
       const combo = (e.target as Element | null)?.closest?.('[role="combobox"]') as HTMLElement | null;
       if (!combo) return;
       const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -416,7 +426,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       s.py = e.clientY;
       s.hasPointer = true;
       s.inside = true;
-      pickTarget(e.target as Element | null);
+      if (reticle) pickTarget(e.target as Element | null);
       sync();
     };
     const onLeave = () => {
@@ -425,7 +435,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
     };
     //=-- Content can scroll under a still pointer, so re-pick what is under it.
     const onScroll = () => {
-      if (!s.hasPointer) return;
+      if (!reticle || !s.hasPointer) return;
       pickTarget(document.elementFromPoint(s.px, s.py));
     };
     const onDown = (e: MouseEvent) => {
@@ -460,7 +470,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       s.visible = false;
       release();
     };
-  }, [focused]);
+  }, [focused, reticle]);
 
   return (
     <>
