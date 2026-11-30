@@ -4,3 +4,5 @@
 pub mod config;
 /// Install planning, download, and run commands.
 pub mod installer;
+/// Low-level input queries (mouse button state).
+pub mod input;

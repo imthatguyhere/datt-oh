@@ -67,6 +67,7 @@ pub fn run() {
             commands::installer::run_installer,
             commands::installer::build_install_plan,
             commands::installer::install_agent,
+            commands::input::is_left_mouse_down,
         ])
         .run(tauri::generate_context!())
         .expect("error while running datt-oh application");
