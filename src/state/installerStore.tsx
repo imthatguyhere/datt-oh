@@ -146,6 +146,11 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const confirmResolver = useRef<((yes: boolean) => void) | null>(null);
+  //=-- Mirrors `phase` for the window-close handler, which is registered once and must not go stale.
+  const phaseRef = useRef<InstallPhase>("loading");
+  phaseRef.current = phase;
+  //=-- True while the exit prompt is open, so a second close request cannot stack another dialog.
+  const exitPrompting = useRef(false);
 
   /**
    * Shows a yes/no dialog and waits for the answer.
@@ -373,6 +378,58 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [addLog, handleExistingInstaller]);
+
+  //=-- On window close, offer to delete an installer still on disk. The window waits for this handler,
+  //=-- then closes. Skipped while a step is active (never delete under a running install/download) or
+  //=-- while another dialog is already asking about the file. Failures are logged and never block exit.
+  useEffect(() => {
+    const savePath = startup?.savePath ?? config?.installer.defaultSavePath;
+    if (!savePath) return;
+
+    let disposed = false;
+    let unlisten: () => void = () => {};
+
+    void api
+      .onCloseRequested(async (preventClose) => {
+        if (exitPrompting.current) {
+          preventClose();
+          return;
+        }
+        const p = phaseRef.current;
+        if (p === "downloading" || p === "verifying" || p === "running") return;
+        if (confirmResolver.current) return;
+
+        exitPrompting.current = true;
+        try {
+          if (!(await api.installerExists(savePath))) return;
+          setPhase("confirming");
+          const deleteOk = await ask({
+            title: "Delete the downloaded installer?",
+            message: "The installer is still on disk. Delete it before closing?",
+            details: [{ label: "File", value: savePath }],
+            confirmLabel: "Yes, delete",
+            cancelLabel: "No, keep it",
+          });
+          if (deleteOk) {
+            await api.deleteInstaller(savePath);
+            addLog("success", `Deleted ${savePath}`);
+          }
+        } catch (e) {
+          addLog("error", `Could not clean up the installer on exit: ${extractErrorMessage(e)}`);
+        } finally {
+          exitPrompting.current = false;
+        }
+      })
+      .then((u) => {
+        if (disposed) u();
+        else unlisten = u;
+      });
+
+    return () => {
+      disposed = true;
+      unlisten();
+    };
+  }, [startup, config, ask, addLog]);
 
   const selectedSite = useMemo(
     () => config?.sites.find((loc) => loc.id === selectedSiteId) ?? null,

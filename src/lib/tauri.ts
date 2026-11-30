@@ -59,6 +59,27 @@ export async function closeWindow(): Promise<void> {
 }
 
 /**
+ * Registers a handler that runs whenever the window is asked to close (the close button, Alt+F4,
+ * the taskbar). The window stays open until the returned promise settles, then closes unless
+ * `preventClose` was called. Ignored outside Tauri.
+ *
+ * @param handler - Async handler; call `preventClose` to keep the window open.
+ * @returns An unsubscribe function.
+ */
+export async function onCloseRequested(
+  handler: (preventClose: () => void) => Promise<void>,
+): Promise<() => void> {
+  try {
+    return await getCurrentWindow().onCloseRequested(async (event) => {
+      await handler(() => event.preventDefault());
+    });
+  } catch (e) {
+    console.warn("onCloseRequested failed:", e);
+    return () => {};
+  }
+}
+
+/**
  * Minimizes the window (custom window control). Ignored outside Tauri.
  */
 export async function minimizeWindow(): Promise<void> {
