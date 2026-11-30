@@ -19,6 +19,8 @@ pub struct ResourceUsage {
     pub ram_app: u64,
     /// Memory in use on the whole machine, in bytes.
     pub ram_total: u64,
+    /// Installed (total) memory of the machine, in bytes.
+    pub ram_capacity: u64,
     /// GPU use of this app and its subprocesses, or `None` when GPU counters are unavailable.
     pub gpu_app: Option<f32>,
     /// GPU use of the whole machine, or `None` when GPU counters are unavailable.
@@ -76,6 +78,7 @@ impl ResourceMonitor {
                 cpu_total: 0.0,
                 ram_app: 0,
                 ram_total: 0,
+                ram_capacity: 0,
                 gpu_app: None,
                 gpu_total: None,
             };
@@ -100,6 +103,7 @@ impl ResourceMonitor {
         let cpu_app = (cpu_app / cores).clamp(0.0, 100.0);
         let cpu_total = sys.global_cpu_usage().clamp(0.0, 100.0);
         let ram_total = sys.used_memory();
+        let ram_capacity = sys.total_memory();
 
         #[cfg(windows)]
         let (gpu_app, gpu_total) = {
@@ -117,6 +121,7 @@ impl ResourceMonitor {
             cpu_total,
             ram_app,
             ram_total,
+            ram_capacity,
             gpu_app,
             gpu_total,
         }

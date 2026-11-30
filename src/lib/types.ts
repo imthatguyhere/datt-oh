@@ -146,13 +146,14 @@ export interface InstallResult {
 /**
  * One CPU/RAM/GPU usage sample. "App" covers the main process and every process it started (for
  * example WebView2); "total" is the whole machine. Percentages are of the whole machine (0-100),
- * memory is in bytes, and the GPU values are `null` when GPU counters are unavailable.
+ * memory is in bytes (`ramCapacity` is the installed RAM), and the GPU values are `null` when GPU counters are unavailable.
  */
 export interface ResourceUsage {
   cpuApp: number;
   cpuTotal: number;
   ramApp: number;
   ramTotal: number;
+  ramCapacity: number;
   gpuApp: number | null;
   gpuTotal: number | null;
 }

@@ -49,7 +49,7 @@ export default function ResourceBadges({ active }: { active: boolean }) {
   }, [active]);
 
   const cpu = usage ? `${formatPercent(usage.cpuApp)} % | ${formatPercent(usage.cpuTotal)} %` : `${NONE} % | ${NONE} %`;
-  const ram = usage ? `${formatBytes(usage.ramApp)} | ${formatBytes(usage.ramTotal, 1)}` : `${NONE} B | ${NONE} B`;
+  const ram = usage ? `${formatBytes(usage.ramApp)} | ${formatBytes(usage.ramTotal, 1)} / ${formatBytes(usage.ramCapacity, 1)}` : `${NONE} B | ${NONE} B / ${NONE} B`;
   const gpu =
     usage && usage.gpuApp !== null && usage.gpuTotal !== null
       ? `${formatPercent(usage.gpuApp)} % | ${formatPercent(usage.gpuTotal)} %`
@@ -60,7 +60,7 @@ export default function ResourceBadges({ active }: { active: boolean }) {
       <span data-tip="CPU Usage | Total" className={`${BADGE} border-success/40 text-success`}>
         {cpu}
       </span>
-      <span data-tip="RAM Usage | Total" className={`${BADGE} border-accent/40 text-accent`}>
+      <span data-tip="RAM Usage | Total Used / Total Installed" className={`${BADGE} border-accent/40 text-accent`}>
         {ram}
       </span>
       <span
