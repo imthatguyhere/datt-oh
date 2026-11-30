@@ -33,7 +33,7 @@ const RIG_FADE_S = 1;
 /** Seconds after the smiley starts falling that the backdrop starts fading out. */
 const SMILEY_FADE_DELAY_S = 0.3;
 /** Seconds the backdrop takes to fade out; the show ends when it is done. */
-const SMILEY_FADE_S = 2.6;
+const SMILEY_FADE_S = 2;
 /** Last-resort end of the show, in case something stalls it. */
 const SHOW_HARD_END_S = 26;
 /** Blurple hue (degrees) of the smiley. */
@@ -46,6 +46,12 @@ const SMILEY_PARTICLES = 4200;
 const SMILEY_EXPAND = 0.1;
 /** How far the face sinks (fraction of its radius) over the formation and hang time. */
 const SMILEY_SINK = 0.12;
+/** Outward speed (px/s at the rim) the face keeps expanding at once it starts to fall. */
+const SMILEY_SPREAD = 90;
+/** Extra upward speed (px/s) of the top of the face versus the bottom, so the bottom falls away faster. */
+const SMILEY_LIFT = 130;
+/** How quickly the falling face blurs: its particles grow by this fraction per second and fade to match. */
+const SMILEY_BLUR = 1.4;
 /** Marks the grand finale rocket in {@link Rocket.type}. */
 const SMILEY_TYPE = -1;
 /** Hues (degrees) of the surface point cloud, left (teal) to right (magenta). */
@@ -148,13 +154,13 @@ interface Dot {
   vy: number;
   /** Stagger (s) before it leaves the burst, so the face forms organically. */
   fdelay: number;
-  /** Stagger (s) after the hang before this one lets go and falls. */
-  delay: number;
   size: number;
   /** Opacity, shaded so the face reads as a lit sphere. */
   a: number;
   seed: number;
   falling: boolean;
+  /** Seconds since it let go (drives the growing blur). */
+  fallAge: number;
 }
 
 /** A brief radial light flash left by a burst. */
@@ -250,8 +256,6 @@ interface Scene {
   h: number;
   /** Size factor so a small window gets proportionally smaller bursts. */
   scale: number;
-  /** Strength (0..1) of the pixelation post-effect; decays to 0 and is pulsed by glitch bursts. */
-  pixel: number;
   /** Current particle cap (adaptive, between {@link MIN_PARTICLES} and {@link MAX_PARTICLES}). */
   cap: number;
   /** The grand finale smiley's particles (empty until it bursts). */
@@ -579,11 +583,11 @@ function burstSmiley(scene: Scene, bx: number, by: number) {
       vx: 0,
       vy: 0,
       fdelay: rnd(0, 0.25),
-      delay: rnd(0, 1.1),
       size,
       a: alpha,
       seed: rnd(0, TAU),
       falling: false,
+      fallAge: 0,
     });
   };
 
@@ -615,8 +619,9 @@ function burstSmiley(scene: Scene, bx: number, by: number) {
 
 /**
  * Moves the smiley's particles: out from the burst to their places in the face, which slowly swells and
- * sinks while it hangs, then each particle lets go at its own moment, spreads outward and falls away
- * until it is off the bottom of the window.
+ * sinks while it hangs. Then the whole face lets go at once and falls together while it keeps expanding.
+ * Each particle's upward speed shrinks toward the bottom of the face, so the bottom falls away a little
+ * faster than the top, until everything is off the bottom of the window.
  *
  * @param scene - The scene holding the dots.
  * @param t - Seconds since the show started.
@@ -637,18 +642,21 @@ function updateDots(scene: Scene, t: number, burstAt: number, dt: number) {
   const dots = scene.dots;
   for (let i = 0; i < dots.length; i++) {
     const d = dots[i];
-    if (!d.falling && since >= hangEnd + d.delay) {
+    if (!d.falling && since >= hangEnd) {
       d.falling = true;
-      //=-- Carry on sinking at the face's own speed, but also spread outward from its centre.
+      //=-- Everything lets go together. It carries on sinking at the face's own speed and keeps expanding
+      //=-- outward from the centre; the top also gets an upward kick, so the bottom (less upward) falls faster.
       const ox = (d.tx - cx) / r;
-      d.vx = ox * rnd(25, 80) * sc + rnd(-25, 25) * sc;
-      d.vy = sinkSpeed + rnd(-20, 40) * sc;
+      const oy = (d.ty - cy) / r;
+      d.vx = ox * SMILEY_SPREAD * sc + rnd(-8, 8) * sc;
+      d.vy = sinkSpeed + oy * SMILEY_SPREAD * sc - (1 - oy) * 0.5 * SMILEY_LIFT * sc + rnd(-8, 8) * sc;
     }
     if (d.falling) {
       d.vy += g * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
-      if (d.y > scene.h + 30) {
+      d.fallAge += dt;
+      if (d.y > scene.h + 40 * sc + d.size * (1 + SMILEY_BLUR * d.fallAge)) {
         const tail = dots.pop();
         if (tail && i < dots.length) dots[i] = tail;
         i--;
@@ -670,7 +678,7 @@ function updateDots(scene: Scene, t: number, burstAt: number, dt: number) {
 }
 
 /**
- * Draws the smiley's particles as blurple glows that shimmer slightly.
+ * Draws the smiley's particles as blurple glows that shimmer slightly and blur as they fall.
  *
  * @param ctx - Canvas context (additive compositing).
  * @param scene - The scene holding the dots.
@@ -681,8 +689,11 @@ function updateDots(scene: Scene, t: number, burstAt: number, dt: number) {
 function drawDots(ctx: CanvasRenderingContext2D, scene: Scene, sprite: HTMLCanvasElement, t: number, burstAt: number) {
   const ramp = Math.min(1, (t - burstAt) * 8);
   for (const d of scene.dots) {
-    ctx.globalAlpha = d.a * ramp * (0.88 + 0.12 * Math.sin(t * 9 + d.seed));
-    ctx.drawImage(sprite, d.x - d.size / 2, d.y - d.size / 2, d.size, d.size);
+    //=-- Once falling, each glow grows and fades (the soft sprite makes it read as blur).
+    const blur = 1 + SMILEY_BLUR * d.fallAge;
+    const size = d.size * blur;
+    ctx.globalAlpha = (d.a * ramp * (0.88 + 0.12 * Math.sin(t * 9 + d.seed))) / blur;
+    ctx.drawImage(sprite, d.x - size / 2, d.y - size / 2, size, size);
   }
   ctx.globalAlpha = 1;
 }
@@ -864,7 +875,7 @@ function drawCones(ctx: CanvasRenderingContext2D, scene: Scene, t: number, dim: 
 /**
  * RGB pixel-tube bars down both sides of the window (two per side), like Pavo tubes: each is one continuous
  * diffused light, not separate squares. A smooth rainbow runs along its length and ripples as a soft chase,
- * with a wide falloff glow around a thin bright core. The tubes boot up from the top, then strobe in the finale.
+ * with a wide falloff glow around a thin bright core. The tubes boot up from the top and never flash or strobe.
  *
  * @param ctx - Canvas context (additive compositing).
  * @param scene - The scene (window size).
@@ -878,7 +889,6 @@ function drawTubes(ctx: CanvasRenderingContext2D, scene: Scene, t: number, dim: 
   const len = bottom - top;
   if (len < 60) return;
   const boot = Math.min(1, t / 1.2);
-  const strobe = t > FINALE_START_S && t < FINALE_END_S + 1;
   const xs = [9, 27, w - 9, w - 27];
   //=-- Concentric strokes, wide and faint to narrow and bright, fake the soft falloff of a diffused tube.
   const layers: [number, number][] = [
@@ -901,20 +911,19 @@ function drawTubes(ctx: CanvasRenderingContext2D, scene: Scene, t: number, dim: 
       g.addColorStop(u, `hsla(${hue}, 100%, 58%, ${b})`);
     }
     const end = top + len * boot;
-    const level = strobe ? (Math.floor(t * 12 + k) % 2 ? 1 : 0.25) : 1;
     ctx.beginPath();
     ctx.moveTo(x, top);
     ctx.lineTo(x, end);
     ctx.strokeStyle = g;
     for (const [lw, a] of layers) {
       ctx.lineWidth = lw;
-      ctx.globalAlpha = a * level * dim;
+      ctx.globalAlpha = a * dim;
       ctx.stroke();
     }
     //=-- Thin hot core.
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.35 * level * dim;
+    ctx.globalAlpha = 0.35 * dim;
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -1114,8 +1123,7 @@ function drawNozzles(ctx: CanvasRenderingContext2D, scene: Scene, sprites: HTMLC
  * Cyberpunk fireworks overlay. A full-window, click-through canvas runs a layered show for about 18 s, ending with a blurple smiley made of thousands of particles:
  * a braindance-style pixel surface, falling data streams and drifting pixels in the background; flood-light
  * cones, eight sweeping lasers, diffused RGB tube side bars, a string of neon lights along the top and a row of
- * dark cyan and reddish magenta particle fountains along the bottom; and on top, rockets with nine burst shapes, shockwaves and flashes, plus
- * pixelation pulses over everything. A glitching banner sits above it. When done it asks its parent to
+ * dark cyan and reddish magenta particle fountains along the bottom; and on top, rockets with nine burst shapes, shockwaves and flashes. A glitching banner sits above it. When done it asks its parent to
  * unmount it through `onDone`. Mount it with a fresh `key` to restart the show.
  *
  * Purely decorative: it is `aria-hidden` and never receives pointer events.
@@ -1143,7 +1151,6 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       w: 0,
       h: 0,
       scale: 1,
-      pixel: 0,
       cap: MAX_PARTICLES,
       dots: [],
       face: { cx: 0, cy: 0, r: 0 },
@@ -1154,11 +1161,6 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       shocks: [],
       flashes: [],
     };
-    //=-- Low-resolution buffer used to pixelate the layer.
-    const small = document.createElement("canvas");
-    const sctx = small.getContext("2d");
-    //=-- Device-pixel ratio the canvas is currently sized for (set by `resize`).
-    let dpr = 1;
     const launches = buildSchedule();
     let nextLaunch = 0;
     //=-- When the grand finale rocket launched and when it burst (null until then).
@@ -1173,7 +1175,7 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
      * Sizes the canvas to the window (device-pixel-sharp, capped at 2x) and rescales the effects.
      */
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       scene.w = window.innerWidth;
       scene.h = window.innerHeight;
       scene.scale = Math.min(1.6, Math.max(0.6, Math.min(scene.w, scene.h) / 700));
@@ -1198,10 +1200,6 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       //=-- Slow frames (and not just a tab coming back from the background) trim the particle cap.
       if (rawDt > 0.034 && rawDt < 0.5) scene.cap = Math.max(MIN_PARTICLES, scene.cap * 0.94);
       const { w, h, scale, particles, rockets, shocks, flashes } = scene;
-
-      //=-- Occasional random pixelation pulses (none once the grand finale is on its way, and none tied to bursts).
-      if (smileyAt === null && Math.random() < dt * 0.35) scene.pixel = Math.max(scene.pixel, rnd(0.35, 0.7));
-      scene.pixel = Math.max(0, scene.pixel - dt * 2.2);
 
       //=-- Drift the background pixels (wrapping at the edges), with the odd sideways glitch jump.
       for (const b of scene.bg) {
@@ -1338,7 +1336,7 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       const rig = dim * rigFade;
       if (rig > 0) drawCones(ctx, scene, t, rig);
 
-      //=-- Eight lasers sweeping across the window; they strobe harder during the finale.
+      //=-- Eight lasers sweeping across the window; they pulse gently (about 2 Hz, ±25%) and are a little brighter during the finale.
       const laser = Math.min(1, t / 0.6) * rigFade;
       if (laser > 0) {
         const len = Math.hypot(w, h);
@@ -1417,38 +1415,6 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
         const big = r.type === SMILEY_TYPE;
         const size = (big ? 34 : 18) * scale;
         ctx.drawImage(big ? blurple : sprites[r.hueA], r.x - size / 2, r.y - size / 2, size, size);
-      }
-
-      //=-- Pixelation post-effect: shrink the finished frame and scale it back up without smoothing,
-      //=-- then tear a few horizontal strips sideways while it is strong.
-      const block = Math.round(scene.pixel * 11 * dpr);
-      if (block >= 2 && sctx) {
-        const cw = canvas.width;
-        const ch = canvas.height;
-        const sw = Math.max(1, Math.ceil(cw / block));
-        const sh = Math.max(1, Math.ceil(ch / block));
-        if (small.width !== sw || small.height !== sh) {
-          small.width = sw;
-          small.height = sh;
-        }
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 1;
-        sctx.clearRect(0, 0, sw, sh);
-        sctx.drawImage(canvas, 0, 0, sw, sh);
-        ctx.clearRect(0, 0, cw, ch);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(small, 0, 0, sw, sh, 0, 0, sw * block, sh * block);
-        ctx.imageSmoothingEnabled = true;
-        if (scene.pixel > 0.3) {
-          for (let k = 0; k < 3; k++) {
-            const sy = Math.floor(rnd(0, ch));
-            const sH = Math.floor(rnd(4, 26) * dpr);
-            const dx = Math.round(rnd(-40, 40) * dpr);
-            ctx.drawImage(canvas, 0, sy, cw, sH, dx, sy, cw, sH);
-          }
-        }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
       if ((fadeStart !== null && t >= fadeStart + SMILEY_FADE_S) || t >= SHOW_HARD_END_S) {
