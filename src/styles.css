@@ -92,3 +92,45 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(124, 58, 237, 0.6);
 }
+
+/* ===== Themed cursor (active while the cursor effects are on: AppShell adds .fx-cursor to <html>) =====
+   Generated SVG cursors; the browser's normal cursor logic still picks which one shows, so behaviour
+   matches the native cursor: arrow, hand on clickable things, I-beam on text and fields, and a
+   not-allowed sign on disabled controls. Order matters: later rules of equal specificity win. */
+html.fx-cursor {
+  --cur-arrow: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='29'%20height='29'%20viewBox='0%200%2032%2032'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20gradientUnits='userSpaceOnUse'%20x1='4'%20y1='3'%20x2='21'%20y2='28'%3E%3Cstop%20offset='0'%20stop-color='%238b5cf6'/%3E%3Cstop%20offset='1'%20stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M5%203L5%2024.5L10.2%2019.8L13.6%2028L17.2%2026.4L13.8%2018.4L20.8%2018.4Z'%20fill='%237c3aed'%20fill-opacity='.35'%20stroke='%237c3aed'%20stroke-opacity='.35'%20stroke-width='4.5'%20stroke-linejoin='round'/%3E%3Cpath%20d='M5%203L5%2024.5L10.2%2019.8L13.6%2028L17.2%2026.4L13.8%2018.4L20.8%2018.4Z'%20fill='url(%23g)'%20stroke='%230b0818'%20stroke-width='1.6'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, default;
+  --cur-hand: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='22'%20height='26'%20viewBox='0%200%2032%2032'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20gradientUnits='userSpaceOnUse'%20x1='3'%20y1='2'%20x2='28'%20y2='27'%3E%3Cstop%20offset='0'%20stop-color='%238b5cf6'/%3E%3Cstop%20offset='1'%20stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3Cg%20id='h'%3E%3Crect%20x='10'%20y='2'%20width='5'%20height='14'%20rx='2.5'/%3E%3Crect%20x='15'%20y='9'%20width='4.5'%20height='9'%20rx='2.25'/%3E%3Crect%20x='19.5'%20y='10.5'%20width='4.5'%20height='8'%20rx='2.25'/%3E%3Crect%20x='24'%20y='12.5'%20width='4'%20height='7'%20rx='2'/%3E%3Crect%20x='8'%20y='14'%20width='20'%20height='13'%20rx='6'/%3E%3Crect%20x='4.9'%20y='14.58'%20width='6'%20height='9.35'%20rx='3'%20transform='rotate(-28%207.9%2019)'/%3E%3C/g%3E%3C/defs%3E%3Cuse%20href='%23h'%20fill='%237c3aed'%20fill-opacity='.35'%20stroke='%237c3aed'%20stroke-opacity='.35'%20stroke-width='5.5'%20stroke-linejoin='round'/%3E%3Cuse%20href='%23h'%20fill='%230b0818'%20stroke='%230b0818'%20stroke-width='3.2'%20stroke-linejoin='round'/%3E%3Cuse%20href='%23h'%20fill='url(%23g)'/%3E%3C/svg%3E") 9 2, pointer;
+  --cur-fist: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='21'%20height='26'%20viewBox='0%200%2032%2032'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20gradientUnits='userSpaceOnUse'%20x1='3'%20y1='6'%20x2='28'%20y2='27'%3E%3Cstop%20offset='0'%20stop-color='%238b5cf6'/%3E%3Cstop%20offset='1'%20stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3Cg%20id='f'%3E%3Crect%20x='8.2'%20y='9.8'%20width='4.8'%20height='7'%20rx='2.4'/%3E%3Crect%20x='12.9'%20y='8.8'%20width='4.8'%20height='8'%20rx='2.4'/%3E%3Crect%20x='17.6'%20y='9.2'%20width='4.8'%20height='7.6'%20rx='2.4'/%3E%3Crect%20x='22.3'%20y='10.6'%20width='4.4'%20height='6.6'%20rx='2.2'/%3E%3Crect%20x='7'%20y='12.5'%20width='20.5'%20height='14.5'%20rx='7'/%3E%3Crect%20x='4.6'%20y='13.1'%20width='5.8'%20height='10'%20rx='2.9'%20transform='rotate(-8%207.4%2018.1)'/%3E%3C/g%3E%3C/defs%3E%3Cuse%20href='%23f'%20fill='%237c3aed'%20fill-opacity='.35'%20stroke='%237c3aed'%20stroke-opacity='.35'%20stroke-width='5.5'%20stroke-linejoin='round'/%3E%3Cuse%20href='%23f'%20fill='%230b0818'%20stroke='%230b0818'%20stroke-width='3.2'%20stroke-linejoin='round'/%3E%3Cuse%20href='%23f'%20fill='url(%23g)'/%3E%3Cpath%20d='M12.95%2011V14.5M17.65%2010.5V14.5M22.3%2011.5V14.5'%20fill='none'%20stroke='%230b0818'%20stroke-opacity='.55'%20stroke-width='1'%20stroke-linecap='round'/%3E%3C/svg%3E") 10 13, grabbing;
+  --cur-text: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='29'%20height='29'%20viewBox='0%200%2032%2032'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20gradientUnits='userSpaceOnUse'%20x1='0'%20y1='8'%20x2='0'%20y2='24'%3E%3Cstop%20offset='0'%20stop-color='%238b5cf6'/%3E%3Cstop%20offset='1'%20stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M13%208h6M16%208v16M13%2024h6'%20fill='none'%20stroke='%237c3aed'%20stroke-opacity='.35'%20stroke-width='4.6'%20stroke-linecap='round'/%3E%3Cpath%20d='M13%208h6M16%208v16M13%2024h6'%20fill='none'%20stroke='%230b0818'%20stroke-width='3.2'%20stroke-linecap='round'/%3E%3Cpath%20d='M13%208h6M16%208v16M13%2024h6'%20fill='none'%20stroke='url(%23g)'%20stroke-width='1.6'%20stroke-linecap='round'/%3E%3C/svg%3E") 14 14, text;
+  --cur-no: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='29'%20height='29'%20viewBox='0%200%2032%2032'%20preserveAspectRatio='none'%3E%3Cpath%20d='M16%207a9%209%200%201%200%200.01%200zM9.6%209.6L22.4%2022.4'%20fill='none'%20stroke='%23ff3d7f'%20stroke-opacity='.3'%20stroke-width='6.5'%20stroke-linecap='round'/%3E%3Cpath%20d='M16%207a9%209%200%201%200%200.01%200zM9.6%209.6L22.4%2022.4'%20fill='none'%20stroke='%230b0818'%20stroke-width='4.8'%20stroke-linecap='round'/%3E%3Cpath%20d='M16%207a9%209%200%201%200%200.01%200zM9.6%209.6L22.4%2022.4'%20fill='none'%20stroke='%23ff3d7f'%20stroke-width='2.6'%20stroke-linecap='round'/%3E%3C/svg%3E") 14 14, not-allowed;
+}
+html.fx-cursor,
+html.fx-cursor * {
+  cursor: var(--cur-arrow) !important;
+}
+/* Static text shows the I-beam, like the native cursor over selectable text. */
+html.fx-cursor :is(p, h1, h2, h3, h4, h5, h6, span, code, label, dd, dt, li, pre, small, strong, em) {
+  cursor: var(--cur-text) !important;
+}
+/* Non-selectable text and window-drag regions keep the arrow. */
+html.fx-cursor :is(.select-none, .select-none *, [data-tauri-drag-region]) {
+  cursor: var(--cur-arrow) !important;
+}
+html.fx-cursor :is(button, a[href], summary, select, label[for], [role="button"], [role="option"], [role="combobox"], .cursor-pointer) {
+  cursor: var(--cur-hand) !important;
+}
+/* Anything inside a clickable element follows it. */
+html.fx-cursor :is(button, a[href], summary, select, label[for], [role="button"], [role="option"], [role="combobox"], .cursor-pointer) * {
+  cursor: inherit !important;
+}
+html.fx-cursor :is(input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, [contenteditable="true"]) {
+  cursor: var(--cur-text) !important;
+}
+html.fx-cursor :is(:disabled, [aria-disabled="true"], .cursor-not-allowed) {
+  cursor: var(--cur-no) !important;
+}
+/* While the window is being dragged (CursorFx sets .fx-dragging on a press on a drag region) everything shows the fist. */
+:root.fx-cursor.fx-dragging,
+:root.fx-cursor.fx-dragging * {
+  cursor: var(--cur-fist) !important;
+}
