@@ -106,7 +106,7 @@ Tauri `#[tauri::command]` surface.
 
 - `download_installer(url, save_path)` → `DownloadResult`.
 - `verify_installer(state, save_path, expected_sha256)` → `VerifyResult` (logs hash and signature).
-- `installer_exists(save_path)` → `bool` (regular file present; used for the startup leftover-installer prompt, whose save path the frontend resolves from the `/savepath` override or `installer.defaultSavePath`).
+- `installer_exists(save_path)` → `bool` (regular file present; used for the leftover-installer prompt, shown at startup and again when Install Agent is pressed (after the plan is built, before the download confirmation; running the existing file ends the flow, deleting it or declining both continues to a fresh download), whose save path the frontend resolves from the `/savepath` override or `installer.defaultSavePath`).
 - `delete_installer(state, save_path)` → removes a regular file only (errors otherwise) and logs it.
 - `run_installer(save_path, args, success_codes)` → `InstallResult`.
 - `build_install_plan(state, request)` → `InstallPlan` (validates before any download).
