@@ -80,6 +80,21 @@ export async function onCloseRequested(
 }
 
 /**
+ * Asks the OS whether the primary mouse button is physically down right now. Needed because a
+ * native window drag swallows the page's `mouseup`.
+ *
+ * @returns `true`/`false`, or `null` when the query is unavailable (outside Tauri or on error), in
+ * which case callers should stop polling and rely on other signals.
+ */
+export async function isLeftMouseDown(): Promise<boolean | null> {
+  try {
+    return await invoke<boolean>("is_left_mouse_down");
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Minimizes the window (custom window control). Ignored outside Tauri.
  */
 export async function minimizeWindow(): Promise<void> {
