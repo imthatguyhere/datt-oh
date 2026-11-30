@@ -1,6 +1,6 @@
 [package]
 name = "datt-oh"
-version = "0.2.9"
+version = "0.3.1"
 description = "Datt-Oh! — Datto RMM Agent Installer"
 authors = ["imthatguyhere"]
 edition = "2021"
@@ -25,6 +25,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "process"] }
 dotenvy = "0.15"
 thiserror = "2"
 sha2 = "0.11.3"
+sysinfo = "0.40.5"
 
 [features]
 #=-- This feature is used for production builds or when a dev server is not specified.
@@ -36,3 +37,6 @@ lto = true
 opt-level = "z" #=-- or "s" if you have a lot of loops
 panic = "abort"
 strip = true #=-- removes debug symbols
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101.0", features = ["Win32_System_Performance", "Win32_Foundation"] }
