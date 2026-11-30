@@ -2,13 +2,18 @@ import { useEffect, useRef } from "react";
 
 /** Diameter (px) of the free-floating reticle that trails the mouse. */
 const FREE_SIZE = 30;
-/** Gap (px) between a hovered element and the frame that wraps it. */
-const PAD = 4;
+/** Horizontal gap (px) between a hovered element and the frame that wraps it. Wider than the
+ * vertical gap because text and labels have almost no side slack, so the frame would sit on them. */
+const PAD_X = 4
+/** Vertical gap (px) between a hovered element and the frame that wraps it. */
+const PAD_Y = 4;
 /** Elements the reticle morphs around when hovered. Add `data-fx` to opt any other element in. */
 const TARGET_SELECTOR =
   'button, a[href], input, textarea, select, img, [role="combobox"], [role="option"], [role="button"], .badge, [data-fx]';
-/** Gap (px) around hovered text, tighter than {@link PAD} so headings and labels are not swamped. */
-const TEXT_PAD = 3;
+/** Horizontal gap (px) around hovered text. */
+const TEXT_PAD_X = 8;
+/** Vertical gap (px) around hovered text, tighter than {@link PAD_Y} since line boxes already add slack. */
+const TEXT_PAD_Y = 2;
 /** Extra slack (px) around a line of text within which hovering still counts as hovering the text. */
 const TEXT_SLOP = 3;
 /** Time constant (ms) of the easing that glides the reticle toward its goal. */
@@ -88,15 +93,16 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       if (t && t.isConnected) {
         const rect = s.range ? s.range.getBoundingClientRect() : t.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
-          const pad = s.range ? TEXT_PAD : PAD;
-          const w = rect.width + pad * 2;
-          const h = rect.height + pad * 2;
+          const padX = s.range ? TEXT_PAD_X : PAD_X;
+          const padY = s.range ? TEXT_PAD_Y : PAD_Y;
+          const w = rect.width + padX * 2;
+          const h = rect.height + padY * 2;
           return {
-            x: rect.left - pad,
-            y: rect.top - pad,
+            x: rect.left - padX,
+            y: rect.top - padY,
             w,
             h,
-            r: Math.min(s.targetRadius + pad, Math.min(w, h) / 2),
+            r: Math.min(s.targetRadius + padY, Math.min(w, h) / 2),
           };
         }
       }
