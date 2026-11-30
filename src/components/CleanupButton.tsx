@@ -24,7 +24,7 @@ export default function CleanupButton() {
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : undefined}
       onClick={disabled ? undefined : () => void cleanup()}
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors not-aria-disabled:hover:bg-base-300/60 not-aria-disabled:hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-30"
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-error text-error-content shadow-md shadow-error/40 transition-[filter,background-color,color,box-shadow] not-aria-disabled:hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error aria-disabled:cursor-not-allowed aria-disabled:bg-base-300/70 aria-disabled:text-base-content/40 aria-disabled:shadow-none"
     >
       <svg
         viewBox="0 0 24 24"

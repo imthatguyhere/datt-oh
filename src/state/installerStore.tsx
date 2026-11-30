@@ -59,6 +59,12 @@ export interface ConfirmRequest {
   warnings?: string[];
   confirmLabel: string;
   cancelLabel: string;
+  /** Styles the confirm button as destructive (red). */
+  danger?: boolean;
+  /** Shows only the confirm button, as an acknowledgement of information rather than a question. */
+  notice?: boolean;
+  /** Counts down this many seconds on the confirm button (` [Ns]`), then answers yes by itself. */
+  autoAcknowledgeSeconds?: number;
 }
 
 let nextLogId = 1;
@@ -214,6 +220,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
           details: [{ label: "File", value: savePath }],
           confirmLabel: "Yes, delete",
           cancelLabel: "No, keep it",
+          danger: true,
         });
         if (!deleteOk) {
           addLog("info", `Kept the installer at ${savePath}`);
@@ -484,8 +491,20 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       savePath,
       "Delete the installer file left over from an earlier install?",
     );
-    if (outcome === "none") addLog("info", `Nothing to clean up at ${savePath}`);
-  }, [startup, config, addLog, promptDeleteInstaller]);
+    if (outcome === "none") {
+      addLog("info", `Nothing to clean up at ${savePath}`);
+      //=-- Tell the user, and let the notice dismiss itself after 15 s (the dialog cancels its own timer on early close).
+      await ask({
+        title: "Nothing to clean up",
+        message: "No installer file was found at the save path, so there is nothing to delete.",
+        details: [{ label: "File", value: savePath }],
+        confirmLabel: "Acknowledge",
+        cancelLabel: "",
+        notice: true,
+        autoAcknowledgeSeconds: 15,
+      });
+    }
+  }, [startup, config, addLog, ask, promptDeleteInstaller]);
 
   const selectedSite = useMemo(
     () => config?.sites.find((loc) => loc.id === selectedSiteId) ?? null,
