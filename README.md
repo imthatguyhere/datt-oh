@@ -11,7 +11,7 @@ Built with **Tauri v2**, **React**, **TypeScript**, **Vite**, **Tailwind CSS v4*
 - Tauri system prerequisites for Windows:
   - Microsoft C++ Build Tools (MSVC) or a MinGW-w64 GNU toolchain
   - [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (preinstalled on Windows 11)
-- The app requests Administrator elevation at launch (UAC prompt), because the Datto installer requires it. For `npm run tauri dev`, run the terminal as Administrator, otherwise Windows refuses to start the app (os error 740).
+- Release builds (`npm run tauri build`) request Administrator elevation at launch (UAC prompt), because the Datto installer requires it. Dev builds (`npm run tauri dev`) do not, so the UI runs from a normal terminal, but clicking Install Agent there fails with os error 740; to test a real install, run the terminal as Administrator or use a release build.
 
 ## Building
 
