@@ -46,8 +46,8 @@ export default function InstallerStatus() {
   return (
     <section className="glow-panel card rounded-box p-5">
       <div className={`flex items-center justify-between ${hasDetails ? "mb-3" : ""}`}>
-        <h2 className="text-lg font-semibold">Status</h2>
-        <span className={`badge fx-glow font-bold ${needsSite ? "fx-info" : (phaseBadge[phase] ?? "fx-off")}`}>
+        <h2 className="text-lg font-semibold select-none">Status</h2>
+        <span className={`badge fx-glow font-bold select-none ${needsSite ? "fx-info" : (phaseBadge[phase] ?? "fx-off")}`}>
           {needsSite ? "Select a Site" : (phaseLabel[phase] ?? phase)}
         </span>
       </div>

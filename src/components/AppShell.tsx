@@ -224,7 +224,7 @@ export default function AppShell() {
             data-tauri-drag-region
             className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 pt-4 pb-4"
           >
-            <div className="text-sm text-base-content/60">
+            <div className="text-sm text-base-content/60 select-none">
               {phase === "ready" && "Select a site, then install."}
               {phase === "complete" && "Installation complete."}
               {phase === "failed" && "Review the error and log."}

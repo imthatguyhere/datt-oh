@@ -270,7 +270,7 @@ export default function SiteSelect() {
 
   return (
     <section className="glow-panel card relative z-20 rounded-box p-5">
-      <h2 className="mb-3 text-lg font-semibold">Site</h2>
+      <h2 className="mb-3 text-lg font-semibold select-none">Site</h2>
 
       <div ref={rootRef} className="relative">
         <div
@@ -302,11 +302,11 @@ export default function SiteSelect() {
               aria-label="Filter sites"
               autoComplete="off"
               spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-base-content/40"
+              className="min-w-0 flex-1 bg-transparent outline-none select-text placeholder:text-base-content/40"
             />
           ) : (
             <span
-              className={`flex min-w-0 items-center gap-2 ${selectedSite ? "" : "text-base-content/50"}`}
+              className={`flex min-w-0 items-center gap-2 select-none ${selectedSite ? "" : "text-base-content/50"}`}
             >
               <OptionLabel option={options[selectedIndex]} />
             </span>
@@ -329,7 +329,7 @@ export default function SiteSelect() {
           <ul
             ref={listRef}
             role="listbox"
-            className="absolute left-0 right-0 top-full z-30 mt-2 max-h-60 overflow-y-auto rounded-box border border-primary/40 bg-base-200/95 p-1.5 shadow-2xl shadow-black/60 ring-1 ring-secondary/20 backdrop-blur-md"
+            className="absolute left-0 right-0 top-full z-30 mt-2 max-h-60 select-none overflow-y-auto rounded-box border border-primary/40 bg-base-200/95 p-1.5 shadow-2xl shadow-black/60 ring-1 ring-secondary/20 backdrop-blur-md"
           >
             {visible.length === 0 && (
               <li className="px-3 py-2 text-sm text-base-content/50">

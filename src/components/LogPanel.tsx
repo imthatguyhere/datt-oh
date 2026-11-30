@@ -31,7 +31,7 @@ export default function LogPanel() {
 
   return (
     <section className="glow-panel card flex h-full w-full flex-col rounded-box p-5">
-      <h2 className="mb-3 shrink-0 text-lg font-semibold">Log</h2>
+      <h2 className="mb-3 shrink-0 text-lg font-semibold select-none">Log</h2>
       <div className="relative flex max-h-96 min-h-32 flex-1 flex-col overflow-hidden lg:max-h-none">
       <div
         ref={scrollRef}
