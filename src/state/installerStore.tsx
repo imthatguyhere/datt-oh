@@ -119,6 +119,7 @@ interface InstallerContextValue {
   selectSite: (id: string) => void;
   install: () => Promise<void>;
   reset: () => void;
+  cleanup: () => Promise<void>;
 }
 
 /**
@@ -196,7 +197,42 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * Runs the installer at `savePath` and records the outcome in the phase, result and log.
+   * Offers to delete the installer file at `savePath`. Does nothing when no file is there. Leaves
+   * the install phase untouched, and never throws: a failure is logged and counts as "kept".
+   *
+   * @param savePath - Path of the installer file.
+   * @param message - Question text shown in the dialog.
+   * @returns `"none"` (no file), `"deleted"`, or `"kept"` (declined or the delete failed).
+   */
+  const promptDeleteInstaller = useCallback(
+    async (savePath: string, message: string): Promise<"none" | "deleted" | "kept"> => {
+      try {
+        if (!(await api.installerExists(savePath))) return "none";
+        const deleteOk = await ask({
+          title: "Delete the downloaded installer?",
+          message,
+          details: [{ label: "File", value: savePath }],
+          confirmLabel: "Yes, delete",
+          cancelLabel: "No, keep it",
+        });
+        if (!deleteOk) {
+          addLog("info", `Kept the installer at ${savePath}`);
+          return "kept";
+        }
+        await api.deleteInstaller(savePath);
+        addLog("success", `Deleted ${savePath}`);
+        return "deleted";
+      } catch (e) {
+        addLog("error", `Could not clean up the installer: ${extractErrorMessage(e)}`);
+        return "kept";
+      }
+    },
+    [addLog, ask],
+  );
+
+  /**
+   * Runs the installer at `savePath`, records the outcome in the phase, result and log, then offers
+   * to delete the installer file whether the install succeeded or failed.
    *
    * @param savePath - Path of the installer executable.
    * @param args - Command-line arguments for the installer.
@@ -206,24 +242,41 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
     async (savePath: string, args: string[], successCodes: number[]) => {
       setPhase("running");
       addLog("info", "Running installer...");
-      const res = await api.runInstaller(savePath, args, successCodes);
-      setResult(res);
+      let succeeded = false;
+      try {
+        const res = await api.runInstaller(savePath, args, successCodes);
+        setResult(res);
 
-      if (res.success) {
-        const reboot = res.rebootRequired ? " — a reboot may be required" : "";
-        addLog(
-          "success",
-          `Installer finished successfully (exit code ${res.exitCode ?? "n/a"})${reboot}`,
-        );
-        setPhase("complete");
-      } else {
-        const msg = `Installer exited with code ${res.exitCode ?? "unknown"}.`;
-        addLog("error", msg);
+        if (res.success) {
+          succeeded = true;
+          const reboot = res.rebootRequired ? " — a reboot may be required" : "";
+          addLog(
+            "success",
+            `Installer finished successfully (exit code ${res.exitCode ?? "n/a"})${reboot}`,
+          );
+          setPhase("complete");
+        } else {
+          const msg = `Installer exited with code ${res.exitCode ?? "unknown"}.`;
+          addLog("error", msg);
+          setError(msg);
+          setPhase("failed");
+        }
+      } catch (e) {
+        //=-- The installer could not even be launched (e.g. elevation required).
+        const msg = extractErrorMessage(e);
+        addLog("error", `Install failed: ${msg}`);
         setError(msg);
         setPhase("failed");
       }
+
+      await promptDeleteInstaller(
+        savePath,
+        succeeded
+          ? "The install finished. Delete the installer file?"
+          : "The install failed. Delete the installer file? Keep it if you want to retry.",
+      );
     },
-    [addLog],
+    [addLog, promptDeleteInstaller],
   );
 
   /**
@@ -401,21 +454,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
 
         exitPrompting.current = true;
         try {
-          if (!(await api.installerExists(savePath))) return;
-          setPhase("confirming");
-          const deleteOk = await ask({
-            title: "Delete the downloaded installer?",
-            message: "The installer is still on disk. Delete it before closing?",
-            details: [{ label: "File", value: savePath }],
-            confirmLabel: "Yes, delete",
-            cancelLabel: "No, keep it",
-          });
-          if (deleteOk) {
-            await api.deleteInstaller(savePath);
-            addLog("success", `Deleted ${savePath}`);
-          }
-        } catch (e) {
-          addLog("error", `Could not clean up the installer on exit: ${extractErrorMessage(e)}`);
+          await promptDeleteInstaller(savePath, "The installer is still on disk. Delete it before closing?");
         } finally {
           exitPrompting.current = false;
         }
@@ -429,7 +468,24 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       disposed = true;
       unlisten();
     };
-  }, [startup, config, ask, addLog]);
+  }, [startup, config, promptDeleteInstaller]);
+
+  /**
+   * Manual cleanup (broom button): offers to delete the installer file at the save path, and logs
+   * when there is nothing to delete.
+   */
+  const cleanup = useCallback(async () => {
+    const savePath = startup?.savePath ?? config?.installer.defaultSavePath;
+    if (!savePath) {
+      addLog("info", "No installer save path is configured; nothing to clean up.");
+      return;
+    }
+    const outcome = await promptDeleteInstaller(
+      savePath,
+      "Delete the installer file left over from an earlier install?",
+    );
+    if (outcome === "none") addLog("info", `Nothing to clean up at ${savePath}`);
+  }, [startup, config, addLog, promptDeleteInstaller]);
 
   const selectedSite = useMemo(
     () => config?.sites.find((loc) => loc.id === selectedSiteId) ?? null,
@@ -575,6 +631,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       selectSite,
       install,
       reset,
+      cleanup,
     }),
     [
       phase,
@@ -591,6 +648,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       selectSite,
       install,
       reset,
+      cleanup,
     ],
   );
 

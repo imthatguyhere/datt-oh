@@ -5,6 +5,7 @@ import InstallerStatus from "./InstallerStatus";
 import InstallButton from "./InstallButton";
 import LogPanel from "./LogPanel";
 import ErrorPanel from "./ErrorPanel";
+import CleanupButton from "./CleanupButton";
 import ConfirmDialog from "./ConfirmDialog";
 import { useInstaller } from "../state/installerStore";
 import {
@@ -167,11 +168,14 @@ export default function AppShell() {
             data-tauri-drag-region
             className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 pt-4 pb-4"
           >
-            <div className="text-sm text-base-content/60">
-              {phase === "ready" && "Select a site, then install."}
-              {phase === "complete" && "Installation complete."}
-              {phase === "failed" && "Review the error and log."}
-              {(phase === "downloading" || phase === "verifying" || phase === "running") && "Please wait..."}
+            <div className="flex items-center gap-3 text-sm text-base-content/60">
+              <CleanupButton />
+              <span>
+                {phase === "ready" && "Select a site, then install."}
+                {phase === "complete" && "Installation complete."}
+                {phase === "failed" && "Review the error and log."}
+                {(phase === "downloading" || phase === "verifying" || phase === "running") && "Please wait..."}
+              </span>
             </div>
             <InstallButton />
           </div>
