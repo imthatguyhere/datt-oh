@@ -169,9 +169,3 @@ The **Rust backend is authoritative** for config loading, filesystem access, dow
 - `commands/` — `config`, `installer`, `input`, `resources`
 - `services/` — `arg_parser`, `config_loader`, `downloader`, `verifier`, `install_planner`, `process_runner`, `logging`, `resource_monitor` (CPU/RAM/GPU sampling via `sysinfo` and the Windows performance counters)
 - `models/` — `config`, `installer`, `errors`, `startup`
-
-## Tracked Software
-
-| installed_name | osd_description    | detection function                                              |
-| -------------- | ------------------ | --------------------------------------------------------------- |
-| Datto agent    | Datto RMM agent    | Site-specific installer download (`siteUid` in URL) + execution |
