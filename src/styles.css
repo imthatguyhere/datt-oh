@@ -93,6 +93,19 @@ body {
   background: rgba(124, 58, 237, 0.6);
 }
 
+/* Quick flash of the cursor frame, restarted by CursorFx on each character typed into the dropdown. */
+@keyframes fx-blink {
+  0% {
+    filter: brightness(1.25) drop-shadow(0 0 5px oklch(70% 0.27 330 / 0.7));
+  }
+  100% {
+    filter: none;
+  }
+}
+.cursor-fx[data-blink="true"] {
+  animation: fx-blink 280ms ease-out;
+}
+
 /* ===== Themed cursor (active while the cursor effects are on: AppShell adds .fx-cursor to <html>) =====
    Generated SVG cursors; the browser's normal cursor logic still picks which one shows, so behaviour
    matches the native cursor: arrow, hand on clickable things, I-beam on text and fields, and a

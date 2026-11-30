@@ -251,6 +251,10 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
      */
     const pickTarget = (from: Element | null) => {
       let t = (from?.closest?.(TARGET_SELECTOR) as HTMLElement | null) ?? null;
+      //=-- The dropdown turns into a search input while open; keep framing the whole dropdown, not the
+      //=-- invisible input inside it.
+      const combo = t?.closest?.('[role="combobox"]') as HTMLElement | null;
+      if (combo) t = combo;
       //=-- Disabled controls are still targets (they keep pointer events so they are not drag regions).
       if (t && t.closest("[inert]")) t = null;
 
@@ -261,6 +265,16 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
         else range = null;
       }
 
+      applyTarget(t, range);
+    };
+
+    /**
+     * Makes `t` the framed element (or none), recomputing its corner radius only when it changes.
+     *
+     * @param t - The element to frame, or `null` for the free reticle.
+     * @param range - The text range when framing hovered text, else `null`.
+     */
+    const applyTarget = (t: HTMLElement | null, range: Range | null) => {
       //=-- Text frames track the pointer within one element, so refresh the range even if `t` is unchanged.
       s.range = range;
       if (t !== s.target) {
@@ -268,6 +282,30 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
         s.targetRadius = t && !range ? parseFloat(getComputedStyle(t).borderTopLeftRadius) || 0 : 4;
         el.dataset.mode = t ? "target" : "free";
       }
+    };
+
+    /**
+     * Restarts the short "blink" flash on the reticle (a CSS animation keyed on `data-blink`).
+     */
+    const blink = () => {
+      el.removeAttribute("data-blink");
+      void el.offsetWidth; //=-- Force a reflow so re-adding the attribute restarts the animation.
+      el.setAttribute("data-blink", "true");
+    };
+
+    /**
+     * Typing into the dropdown: keep its outer box framed (even if the pointer is elsewhere) and
+     * blink the frame for every character added or removed.
+     *
+     * @param e - The keyboard event.
+     */
+    const onKey = (e: KeyboardEvent) => {
+      const combo = (e.target as Element | null)?.closest?.('[role="combobox"]') as HTMLElement | null;
+      if (!combo) return;
+      const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (!printable && e.key !== "Backspace" && e.key !== "Delete") return;
+      applyTarget(combo, null);
+      blink();
     };
 
     /**
@@ -313,6 +351,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
     window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     window.addEventListener("mousedown", onDown, true);
     window.addEventListener("mouseup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
     sync();
 
     return () => {
@@ -321,6 +360,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("mousedown", onDown, true);
       window.removeEventListener("mouseup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
       cancelAnimationFrame(s.raf);
       s.raf = 0;
       s.visible = false;
@@ -335,7 +375,7 @@ export default function CursorFx({ focused, canDrag }: { focused: boolean; canDr
       data-visible="false"
       data-mode="free"
       data-pressed="false"
-      className="group pointer-events-none fixed top-0 left-0 z-70 opacity-0 transition-opacity duration-150 will-change-transform data-[visible=true]:opacity-100"
+      className="cursor-fx group pointer-events-none fixed top-0 left-0 z-70 opacity-0 transition-opacity duration-150 will-change-transform data-[visible=true]:opacity-100"
       style={{ width: FREE_SIZE, height: FREE_SIZE, borderRadius: FREE_SIZE / 2 }}
     >
       <div className="absolute inset-0 rounded-[inherit] border-[1.5px] border-primary bg-accent/5 shadow-[0_0_10px_rgba(124,58,237,0.75),0_0_26px_rgba(34,211,238,0.22),inset_0_0_10px_rgba(124,58,237,0.3)] transition-[background-color,border-color,box-shadow] duration-150 group-data-[mode=target]:border-accent/60 group-data-[mode=target]:bg-primary/10 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! group-data-[pressed=true]:shadow-[0_0_12px_oklch(70%_0.27_330/0.9),0_0_32px_oklch(70%_0.27_330/0.55),inset_0_0_14px_oklch(70%_0.27_330/0.35)]!">

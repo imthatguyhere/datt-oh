@@ -235,7 +235,8 @@ export default function AppShell() {
         className="mx-auto mt-auto flex w-full max-w-6xl items-center justify-between gap-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
       >
         <CleanupButton />
-        <span data-tauri-drag-region className="text-center">By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
+        {/*=-- Not a drag region, so the credit text can be selected without dragging the window. */}
+        <span className="text-center">By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
         {/*=-- Balances the cleanup button so the credit stays centred. */}
         <span data-tauri-drag-region aria-hidden="true" className="size-8 shrink-0" />
       </footer>
