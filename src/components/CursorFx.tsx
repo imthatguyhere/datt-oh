@@ -151,6 +151,8 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       }
       s.visible = visible;
       el.dataset.visible = String(visible);
+      //=-- Never come back from hidden (focus lost, mouse left) still showing a stale press.
+      if (!visible) el.dataset.pressed = "false";
       if (visible && !s.raf) s.raf = requestAnimationFrame(frame);
     };
 
@@ -230,6 +232,9 @@ export default function CursorFx({ focused }: { focused: boolean }) {
      */
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
+      //=-- A press on a window-drag region starts a native drag, which swallows the mouseup. The first
+      //=-- move after it reports no buttons held, so use that to end the pressed state.
+      if (e.buttons === 0) el.dataset.pressed = "false";
       s.px = e.clientX;
       s.py = e.clientY;
       s.hasPointer = true;
@@ -246,8 +251,8 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       if (!s.hasPointer) return;
       pickTarget(document.elementFromPoint(s.px, s.py));
     };
-    const onDown = () => {
-      el.dataset.pressed = "true";
+    const onDown = (e: MouseEvent) => {
+      if (e.button === 0) el.dataset.pressed = "true";
     };
     const onUp = () => {
       el.dataset.pressed = "false";
@@ -283,9 +288,9 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       className="group pointer-events-none fixed top-0 left-0 z-70 opacity-0 transition-opacity duration-150 will-change-transform data-[visible=true]:opacity-100"
       style={{ width: FREE_SIZE, height: FREE_SIZE, borderRadius: FREE_SIZE / 2 }}
     >
-      <div className="absolute inset-0 rounded-[inherit] border-[1.5px] border-primary bg-accent/5 shadow-[0_0_10px_rgba(124,58,237,0.75),0_0_26px_rgba(34,211,238,0.22),inset_0_0_10px_rgba(124,58,237,0.3)] transition-[transform,background-color,border-color] duration-150 group-data-[mode=target]:border-accent/60 group-data-[mode=target]:bg-primary/10 group-data-[pressed=true]:scale-90">
+      <div className="absolute inset-0 rounded-[inherit] border-[1.5px] border-primary bg-accent/5 shadow-[0_0_10px_rgba(124,58,237,0.75),0_0_26px_rgba(34,211,238,0.22),inset_0_0_10px_rgba(124,58,237,0.3)] transition-[background-color,border-color,box-shadow] duration-150 group-data-[mode=target]:border-accent/60 group-data-[mode=target]:bg-primary/10 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! group-data-[pressed=true]:shadow-[0_0_12px_oklch(70%_0.27_330/0.9),0_0_32px_oklch(70%_0.27_330/0.55),inset_0_0_14px_oklch(70%_0.27_330/0.35)]!">
         {/*=-- Free mode: a slowly spinning dashed ring inside the reticle. */}
-        <span className="absolute inset-1 animate-spin rounded-full border border-dashed border-accent/70 transition-opacity duration-150 [animation-duration:5s] group-data-[mode=target]:opacity-0" />
+        <span className="absolute inset-1 animate-spin rounded-full border border-dashed border-accent/70 group-data-[pressed=true]:border-[oklch(70%_0.27_330)]! transition-opacity duration-150 [animation-duration:5s] group-data-[mode=target]:opacity-0" />
         {/*=-- Target mode: cyan corner brackets that frame the hovered element. */}
         <span className="absolute -top-0.5 -left-0.5 size-2 rounded-tl-[3px] border-t-2 border-l-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
         <span className="absolute -top-0.5 -right-0.5 size-2 rounded-tr-[3px] border-t-2 border-r-2 border-accent opacity-0 transition-opacity duration-150 group-data-[mode=target]:opacity-100" />
