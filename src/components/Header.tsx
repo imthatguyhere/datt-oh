@@ -55,7 +55,7 @@ export default function Header({
       </div>
       <div className="flex items-center gap-4">
         {appVersion && (
-          <span data-tauri-drag-region className="badge badge-outline badge-sm border-primary/40 text-primary select-none">
+          <span data-tauri-drag-region className="badge badge-outline badge-sm h-[1.4rem] px-2.5 text-[0.8rem] brightness-115 border-primary/40 text-primary select-none">
             v{appVersion}
           </span>
         )}

@@ -1,7 +1,7 @@
 import { useInstaller } from "../state/installerStore";
 
 /**
- * Small broom icon button that offers to delete the leftover installer file (after a confirmation
+ * Small paint-brush icon button that offers to delete the leftover installer file (after a confirmation
  * dialog). Disabled while loading, working, or while a dialog is open.
  *
  * @returns The button.
@@ -24,11 +24,11 @@ export default function CleanupButton() {
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : undefined}
       onClick={disabled ? undefined : () => void cleanup()}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-error text-error-content shadow-md shadow-error/40 transition-[filter,background-color,color,box-shadow] not-aria-disabled:hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error aria-disabled:cursor-not-allowed aria-disabled:bg-base-300/70 aria-disabled:text-base-content/40 aria-disabled:shadow-none"
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[oklch(66%_0.22_20)] bg-error text-base-100 shadow-[0_0_10px_color-mix(in_oklab,var(--color-error)_75%,transparent),0_0_24px_color-mix(in_oklab,var(--color-error)_40%,transparent)] transition-[filter,background-color,color,box-shadow] not-aria-disabled:hover:brightness-110 not-aria-disabled:hover:shadow-[0_0_14px_color-mix(in_oklab,var(--color-error)_90%,transparent),0_0_32px_color-mix(in_oklab,var(--color-error)_55%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error aria-disabled:cursor-not-allowed aria-disabled:border-base-content/10 aria-disabled:bg-base-300/70 aria-disabled:text-base-content/40 aria-disabled:shadow-none"
     >
       <svg
         viewBox="0 0 24 24"
-        className="size-4"
+        className="size-5"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
@@ -36,11 +36,10 @@ export default function CleanupButton() {
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        {/*=-- Broom: angled handle, ferrule, and bristles. */}
-        <path d="M19.5 3.5l-6.6 6.6" />
-        <path d="M14.2 8.8l1 1" />
-        <path d="M12.9 10.1c-1.4-1.4-3.7-1.4-5.1 0L4 14.4c-.5.5-.6 1.3-.2 1.9l3.9 4c.6.4 1.4.3 1.9-.2l4.3-3.8c1.4-1.4 1.4-3.7 0-5.1z" />
-        <path d="M8.5 13.5l3 3M6 16.5l2.5 2.5" />
+        {/*=-- Wide paint brush, bristles down: handle, wide ferrule, and a filled bristle head. */}
+        <rect x="10.25" y="2.5" width="3.5" height="5" rx="1.2" />
+        <rect x="6.5" y="7.5" width="11" height="3.5" rx="1" />
+        <path d="M7 11l-.7 7.4c-.1 1.2.8 2.1 2 2.1h7.4c1.2 0 2.1-.9 2-2.1L17 11z" fill="currentColor" />
       </svg>
     </button>
   );

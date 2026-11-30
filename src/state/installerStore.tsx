@@ -478,7 +478,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
   }, [startup, config, promptDeleteInstaller]);
 
   /**
-   * Manual cleanup (broom button): offers to delete the installer file at the save path, and logs
+   * Manual cleanup (paint-brush button): offers to delete the installer file at the save path, and logs
    * when there is nothing to delete.
    */
   const cleanup = useCallback(async () => {

@@ -1,6 +1,6 @@
 /**
- * Header button that turns the cursor effects on or off. On it is a purple button with a fireworks
- * burst; off it is greyed out with a diagonal slice through the icon.
+ * Header button that turns the cursor effects on or off. On it is a glowing purple button with the fireworks
+ * burst punched out in the page background colour; off it is greyed out with a diagonal slice through the icon.
  *
  * @param props.enabled - Whether the effects are currently on.
  * @param props.onToggle - Called when the button is clicked.
@@ -22,15 +22,15 @@ export default function EffectsToggle({
       aria-pressed={enabled}
       title={label}
       onClick={onToggle}
-      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md border transition-[filter,background-color,color,box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         enabled
-          ? "bg-primary text-primary-content shadow-md shadow-primary/40 hover:brightness-110"
-          : "bg-base-300/70 text-base-content/40 hover:bg-base-300 hover:text-base-content/60"
+          ? "border-[oklch(61%_0.23_293)] bg-primary text-base-100 shadow-[0_0_10px_color-mix(in_oklab,var(--color-primary)_75%,transparent),0_0_24px_color-mix(in_oklab,var(--color-primary)_40%,transparent)] hover:brightness-110 hover:shadow-[0_0_14px_color-mix(in_oklab,var(--color-primary)_90%,transparent),0_0_32px_color-mix(in_oklab,var(--color-primary)_55%,transparent)]"
+          : "border-base-content/10 bg-base-300/70 text-base-content/40 hover:bg-base-300 hover:text-base-content/60"
       }`}
     >
       <svg
         viewBox="0 0 24 24"
-        className="size-4"
+        className="size-5"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
