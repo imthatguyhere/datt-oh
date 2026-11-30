@@ -225,21 +225,37 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
    * Handles an installer left on disk from an earlier run: verifies it, shows its details, and
    * asks to install it or (if declined) delete it. Declining both keeps the file. A file whose
    * hash does not match the configured value is never offered for install, only for deletion.
-   * Does nothing when no save path is known or no file exists there.
+   * Used at startup and again when Install Agent is pressed.
    *
-   * @param ctx - Startup context (save path override, extra installer args).
-   * @param cfg - The loaded config (default save path, expected hash, success codes).
+   * @param savePath - Where the installer would be saved; falsy skips the check.
+   * @param extraArgs - Extra installer arguments to pass if the user runs the existing file.
+   * @param cfg - The loaded config (expected hash, success codes).
    * @param isCancelled - Reports whether the calling effect was cancelled.
+   * @returns `"none"` (no file / no path), `"ran"` (user ran it), `"deleted"`, `"kept"` (declined
+   * both), or `"cancelled"` (the calling effect was cancelled mid-check).
    */
   const handleExistingInstaller = useCallback(
-    async (ctx: StartupContext, cfg: AppConfig, isCancelled: () => boolean) => {
-      const savePath = ctx.savePath ?? cfg.installer.defaultSavePath;
-      if (!savePath || !(await api.installerExists(savePath)) || isCancelled()) return;
+    async (
+      savePath: string | null | undefined,
+      extraArgs: string[],
+      cfg: AppConfig,
+      isCancelled: () => boolean,
+    ): Promise<"none" | "ran" | "deleted" | "kept" | "cancelled"> => {
+      if (!savePath) {
+        addLog("info", "No installer save path is configured; skipping the leftover-installer check.");
+        return "none";
+      }
+      const exists = await api.installerExists(savePath);
+      if (isCancelled()) return "cancelled";
+      if (!exists) {
+        addLog("info", `No existing installer at ${savePath}`);
+        return "none";
+      }
 
       addLog("info", `Found an existing installer at ${savePath}`);
       setPhase("verifying");
       const v = await api.verifyInstaller(savePath, cfg.installer.sha256);
-      if (isCancelled()) return;
+      if (isCancelled()) return "cancelled";
       addLog("info", `SHA-256: ${v.sha256}`);
       addLog(
         v.signatureStatus === "Valid" ? "success" : "info",
@@ -257,9 +273,9 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
           cancelLabel: "No",
         });
         if (installOk) {
-          const args = [...new Set(ctx.extraArgs)];
+          const args = [...new Set(extraArgs)];
           await runAt(savePath, args, cfg.installer.successExitCodes ?? [0, 3010]);
-          return;
+          return "ran";
         }
       } else {
         const msg = `Existing installer SHA-256 ${v.sha256} does not match the configured value.`;
@@ -282,6 +298,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
         addLog("info", `Kept the existing installer at ${savePath}`);
       }
       setPhase("ready");
+      return deleteOk ? "deleted" : "kept";
     },
     [addLog, ask, runAt],
   );
@@ -328,7 +345,12 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
 
         //=-- A leftover installer is offered for install/delete before the user picks a site.
         try {
-          await handleExistingInstaller(ctx, cfg, () => cancelled);
+          await handleExistingInstaller(
+            ctx.savePath ?? cfg.installer.defaultSavePath,
+            ctx.extraArgs,
+            cfg,
+            () => cancelled,
+          );
         } catch (e) {
           //=-- A problem with the leftover file must not look like a config failure.
           if (cancelled) return;
@@ -397,6 +419,13 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       addLog("info", `Installer URL: ${p.installerUrl}`);
       addLog("info", `Save path: ${p.savePath}`);
 
+      //=-- 1b. An installer already on disk is offered first. If the user runs it, we are done; if
+      //=-- they delete it or decline both, the flow continues and a fresh download replaces the file.
+      if (config) {
+        const existing = await handleExistingInstaller(p.savePath, p.installerArgs, config, () => false);
+        if (existing === "ran") return;
+      }
+
       //=-- 2. Confirm before anything is downloaded.
       setPhase("confirming");
       const startOk = await ask({
@@ -461,7 +490,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       setError(msg);
       setPhase("failed");
     }
-  }, [selectedSiteId, config, addLog, ask, runAt]);
+  }, [selectedSiteId, config, addLog, ask, runAt, handleExistingInstaller]);
 
   /**
    * Returns to the ready state, clearing the plan, result and error.
