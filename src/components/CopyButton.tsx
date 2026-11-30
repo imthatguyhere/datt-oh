@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
  * Small icon button that copies text to the clipboard and briefly shows a check mark.
  *
  * @param props.text - The text to copy. The button is disabled while this is empty.
- * @param props.label - Accessible label / tooltip, e.g. "Copy Site ID".
+ * @param props.label - Accessible label and tooltip text (`data-tip`), e.g. "Copy Site ID".
  * @param props.className - Extra classes (e.g. absolute positioning).
  * @returns The button.
  */
@@ -40,7 +40,7 @@ export default function CopyButton({
     <button
       type="button"
       aria-label={label}
-      title={copied ? "Copied!" : label}
+      data-tip={copied ? "Copied!" : label}
       aria-disabled={!text}
       tabIndex={text ? undefined : -1}
       onClick={text ? () => void copy() : undefined}

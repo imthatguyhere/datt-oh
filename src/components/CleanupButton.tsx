@@ -20,7 +20,7 @@ export default function CleanupButton() {
     <button
       type="button"
       aria-label="Cleanup Old Install Files"
-      title="Cleanup Old Install Files"
+      data-tip="Cleanup Old Install Files"
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : undefined}
       onClick={disabled ? undefined : () => void cleanup()}

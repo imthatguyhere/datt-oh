@@ -22,7 +22,7 @@ function Control({ label, color, glyph, onClick }: ControlProps) {
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={onClick}
       className={`group flex h-3.5 w-3.5 items-center justify-center rounded-full ${color} transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
     >

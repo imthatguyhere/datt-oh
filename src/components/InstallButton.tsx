@@ -10,6 +10,8 @@ export default function InstallButton() {
   const { phase, selectedSite, install } = useInstaller();
 
   const busy = phase === "downloading" || phase === "verifying" || phase === "running";
+  //=-- Say what is actually happening, not just "Installing".
+  const busyLabel = phase === "downloading" ? "Downloading..." : phase === "verifying" ? "Verifying..." : "Installing...";
   const disabled = busy || phase === "confirming" || phase === "loading" || phase === "complete" || !selectedSite;
 
   //=-- Tone follows the state: cyan and pulsing while working, green once done, purple otherwise
@@ -27,7 +29,7 @@ export default function InstallButton() {
       tabIndex={disabled ? -1 : undefined}
     >
       {busy && <span className="loading loading-spinner loading-sm" />}
-      {busy ? "Installing..." : phase === "complete" ? "Install Complete" : "Install Agent"}
+      {busy ? busyLabel : phase === "complete" ? "Install Complete" : "Install Agent"}
     </button>
   );
 }

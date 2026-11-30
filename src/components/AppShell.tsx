@@ -8,6 +8,7 @@ import ErrorPanel from "./ErrorPanel";
 import CleanupButton from "./CleanupButton";
 import ConfirmDialog from "./ConfirmDialog";
 import CursorFx from "./CursorFx";
+import TooltipLayer from "./TooltipLayer";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
@@ -217,6 +218,8 @@ export default function AppShell() {
       )}
 
       <ConfirmDialog />
+
+      <TooltipLayer />
 
       {fxEnabled && <CursorFx focused={focused} canDrag={!isMaximized} />}
 

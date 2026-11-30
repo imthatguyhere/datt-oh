@@ -20,7 +20,7 @@ export default function EffectsToggle({
       type="button"
       aria-label={label}
       aria-pressed={enabled}
-      title={label}
+      data-tip={enabled ? "Cursor Effects: On" : "Cursor Effects: Off"}
       onClick={onToggle}
       className={`fx-glow inline-flex size-7 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         enabled ? "fx-primary" : "fx-off"
