@@ -8,6 +8,7 @@ import ErrorPanel from "./ErrorPanel";
 import CleanupButton from "./CleanupButton";
 import ConfirmDialog from "./ConfirmDialog";
 import CursorFx from "./CursorFx";
+import ResourceBadges from "./ResourceBadges";
 import TooltipLayer from "./TooltipLayer";
 import type { FxMode } from "./EffectsToggle";
 import { useInstaller } from "../state/installerStore";
@@ -237,13 +238,17 @@ export default function AppShell() {
 
       <footer
         data-tauri-drag-region
-        className="mx-auto mt-auto flex w-full max-w-6xl items-center justify-between gap-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
+        className="mx-auto mt-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
       >
-        <CleanupButton />
+        <div className="justify-self-start">
+          <CleanupButton />
+        </div>
         {/*=-- Not a drag region, so the credit text can be selected without dragging the window. */}
         <span className="text-center">By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
-        {/*=-- Balances the cleanup button so the credit stays centred. */}
-        <span data-tauri-drag-region aria-hidden="true" className="size-8 shrink-0" />
+        {/*=-- Right-aligned; the 1fr columns on both sides keep the credit centred. */}
+        <div className="justify-self-end">
+          <ResourceBadges active={focused} />
+        </div>
       </footer>
     </div>
   );

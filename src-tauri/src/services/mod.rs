@@ -12,5 +12,7 @@ pub mod install_planner;
 pub mod logging;
 /// Installer execution.
 pub mod process_runner;
+/// CPU, memory and GPU usage sampling.
+pub mod resource_monitor;
 /// Downloaded-installer verification.
 pub mod verifier;

@@ -57,6 +57,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(state)
+        .manage(services::resource_monitor::ResourceMonitor::new())
         .invoke_handler(tauri::generate_handler![
             commands::config::get_startup_context,
             commands::config::load_config,
@@ -68,6 +69,7 @@ pub fn run() {
             commands::installer::build_install_plan,
             commands::installer::install_agent,
             commands::input::is_left_mouse_down,
+            commands::resources::get_resource_usage,
         ])
         .run(tauri::generate_context!())
         .expect("error while running datt-oh application");

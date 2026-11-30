@@ -7,6 +7,7 @@ import type {
   InstallPlan,
   InstallRequest,
   InstallResult,
+  ResourceUsage,
   StartupContext,
   VerifyResult,
 } from "./types";
@@ -76,6 +77,19 @@ export async function onCloseRequested(
   } catch (e) {
     console.warn("onCloseRequested failed:", e);
     return () => {};
+  }
+}
+
+/**
+ * Samples CPU, RAM and GPU usage for this app (including its subprocesses) and the whole machine.
+ *
+ * @returns The sample, or `null` when unavailable (outside Tauri, or the call failed).
+ */
+export async function getResourceUsage(): Promise<ResourceUsage | null> {
+  try {
+    return await invoke<ResourceUsage>("get_resource_usage");
+  } catch {
+    return null;
   }
 }
 
