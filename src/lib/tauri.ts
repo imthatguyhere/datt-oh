@@ -1,6 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   AppConfig,
   DownloadResult,
@@ -77,6 +78,20 @@ export async function onCloseRequested(
   } catch (e) {
     console.warn("onCloseRequested failed:", e);
     return () => {};
+  }
+}
+
+/**
+ * Opens a URL in the computer's default browser. Only URLs allowed by the capability in
+ * `src-tauri/capabilities/default.json` work inside Tauri; elsewhere (plain browser) it opens a tab.
+ *
+ * @param url - The address to open.
+ */
+export async function openExternal(url: string): Promise<void> {
+  try {
+    await openUrl(url);
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 }
 

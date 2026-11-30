@@ -14,11 +14,15 @@ import type { FxMode } from "./EffectsToggle";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
+  openExternal,
   restoreIfMaximized,
   toggleMaximizeWindow,
   watchFocused,
   watchMaximized,
 } from "../lib/tauri";
+
+/** The project page the footer credit links to (also the only URL the opener capability allows). */
+const PROJECT_URL = "https://github.com/imthatguyhere/datt-oh";
 
 /** Minimum time (ms, counted from page load) the loading spinner stays up, so it never just flashes. */
 const MIN_SPLASH_MS = 1500;
@@ -257,7 +261,17 @@ export default function AppShell() {
           <CleanupButton />
           <span aria-hidden="true" className="h-5 w-px bg-linear-to-b from-transparent via-base-content/30 to-transparent" />
           {/*=-- Not a drag region, so the credit text can be selected without dragging the window. */}
-          <span>By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
+          <a
+            href={PROJECT_URL}
+            data-tip="Open the project on GitHub"
+            onClick={(e) => {
+              e.preventDefault();
+              void openExternal(PROJECT_URL);
+            }}
+            className="transition-colors hover:text-accent hover:underline"
+          >
+            By: Tyler Morrison (aka Imthatguyhere | ITGH)
+          </a>
         </div>
         <ResourceBadges active={focused} />
       </footer>

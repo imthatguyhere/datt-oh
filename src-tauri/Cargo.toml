@@ -1,6 +1,6 @@
 [package]
 name = "datt-oh"
-version = "0.3.4"
+version = "0.3.5"
 description = "Datt-Oh! — Datto RMM Agent Installer"
 authors = ["imthatguyhere"]
 edition = "2021"
@@ -26,6 +26,7 @@ dotenvy = "0.15"
 thiserror = "2"
 sha2 = "0.11.3"
 sysinfo = "0.40.5"
+tauri-plugin-opener = "2.7.3"
 
 [features]
 #=-- This feature is used for production builds or when a dev server is not specified.
