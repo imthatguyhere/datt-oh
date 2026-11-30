@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isLeftMouseDown } from "../lib/tauri";
 
 /** Diameter (px) of the free-floating reticle that trails the mouse. */
 const FREE_SIZE = 30;
@@ -57,10 +58,14 @@ interface FxState {
  * mouse is outside it. Purely decorative: it never receives pointer events.
  *
  * @param props.focused - Whether the native window is focused (the reticle hides when it is not).
+ * @param props.canDrag - Whether pressing a drag region really drags the window (false while maximized);
+ * when true, such a press also switches the themed cursor to the grabbing fist until the press ends.
  * @returns The overlay element.
  */
-export default function CursorFx({ focused }: { focused: boolean }) {
+export default function CursorFx({ focused, canDrag }: { focused: boolean; canDrag: boolean }) {
   const elRef = useRef<HTMLDivElement>(null);
+  const canDragRef = useRef(canDrag);
+  canDragRef.current = canDrag;
   const stateRef = useRef<FxState>({
     px: 0,
     py: 0,
@@ -139,6 +144,46 @@ export default function CursorFx({ focused }: { focused: boolean }) {
     };
 
     /**
+     * Ends the "dragging the window" cursor (the grabbing fist, via `.fx-dragging` on <html>).
+     */
+    const endDrag = () => document.documentElement.classList.remove("fx-dragging");
+
+    //=-- While a press is active, ask the OS whether the button is still down. A native window drag
+    //=-- swallows the mouseup and the pointer may then stay still, so no DOM event would end the press.
+    let pollId = 0;
+    let pollGen = 0;
+    const stopPoll = () => {
+      pollGen += 1;
+      if (pollId) window.clearInterval(pollId);
+      pollId = 0;
+    };
+
+    /**
+     * Ends the pressed look, the dragging fist and the button-state polling.
+     */
+    const release = () => {
+      el.dataset.pressed = "false";
+      endDrag();
+      stopPoll();
+    };
+
+    /**
+     * Starts polling the OS button state; the press ends as soon as it reports the button is up.
+     * Stops quietly if the query is unavailable (other signals still end the press).
+     */
+    const startPoll = () => {
+      stopPoll();
+      const gen = pollGen;
+      pollId = window.setInterval(async () => {
+        const down = await isLeftMouseDown();
+        //=-- Ignore answers that arrive after this press ended or a newer one began.
+        if (gen !== pollGen) return;
+        if (down === null) stopPoll();
+        else if (!down) release();
+      }, 50);
+    };
+
+    /**
      * Recomputes visibility from focus/pointer state, fading the reticle and starting or stopping
      * the animation loop to match.
      */
@@ -152,7 +197,7 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       s.visible = visible;
       el.dataset.visible = String(visible);
       //=-- Never come back from hidden (focus lost, mouse left) still showing a stale press.
-      if (!visible) el.dataset.pressed = "false";
+      if (!visible) release();
       if (visible && !s.raf) s.raf = requestAnimationFrame(frame);
     };
 
@@ -234,7 +279,7 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       if (e.pointerType === "touch") return;
       //=-- A press on a window-drag region starts a native drag, which swallows the mouseup. The first
       //=-- move after it reports no buttons held, so use that to end the pressed state.
-      if (e.buttons === 0) el.dataset.pressed = "false";
+      if (e.buttons === 0) release();
       s.px = e.clientX;
       s.py = e.clientY;
       s.hasPointer = true;
@@ -252,11 +297,15 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       pickTarget(document.elementFromPoint(s.px, s.py));
     };
     const onDown = (e: MouseEvent) => {
-      if (e.button === 0) el.dataset.pressed = "true";
+      if (e.button !== 0) return;
+      el.dataset.pressed = "true";
+      //=-- A press directly on a drag region starts a window drag: show the fist.
+      if (canDragRef.current && (e.target as Element | null)?.hasAttribute?.("data-tauri-drag-region")) {
+        document.documentElement.classList.add("fx-dragging");
+      }
+      startPoll();
     };
-    const onUp = () => {
-      el.dataset.pressed = "false";
-    };
+    const onUp = () => release();
 
     const root = document.documentElement;
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -275,6 +324,7 @@ export default function CursorFx({ focused }: { focused: boolean }) {
       cancelAnimationFrame(s.raf);
       s.raf = 0;
       s.visible = false;
+      release();
     };
   }, [focused]);
 
