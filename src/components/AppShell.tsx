@@ -250,17 +250,16 @@ export default function AppShell() {
 
       <footer
         data-tauri-drag-region
-        className="mx-auto mt-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
+        className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
       >
-        <div className="justify-self-start">
+        {/*=-- Left: the cleanup button, then the credit. Right: the usage badges. */}
+        <div className="flex min-w-0 items-center gap-3">
           <CleanupButton />
+          <span aria-hidden="true" className="h-5 w-px bg-linear-to-b from-transparent via-base-content/30 to-transparent" />
+          {/*=-- Not a drag region, so the credit text can be selected without dragging the window. */}
+          <span>By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
         </div>
-        {/*=-- Not a drag region, so the credit text can be selected without dragging the window. */}
-        <span className="text-center">By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
-        {/*=-- Right-aligned; the 1fr columns on both sides keep the credit centred. */}
-        <div className="justify-self-end">
-          <ResourceBadges active={focused} />
-        </div>
+        <ResourceBadges active={focused} />
       </footer>
     </div>
   );
