@@ -67,6 +67,12 @@ export default function AppShell() {
     }
   };
 
+  //=-- The themed cursor (see styles.css) is applied by a class on <html> while the effects are on.
+  useEffect(() => {
+    document.documentElement.classList.toggle("fx-cursor", fxEnabled);
+    return () => document.documentElement.classList.remove("fx-cursor");
+  }, [fxEnabled]);
+
   //=-- Track window focus to draw the active-window border.
   useEffect(() => {
     let cancelled = false;
@@ -212,7 +218,7 @@ export default function AppShell() {
 
       <ConfirmDialog />
 
-      {fxEnabled && <CursorFx focused={focused} />}
+      {fxEnabled && <CursorFx focused={focused} canDrag={!isMaximized} />}
 
       {/*=-- Subtle blurple frame while the window is focused (the window is frameless). Windows 11 rounds
           the corners of undecorated windows (8px), so the frame is rounded to match unless maximized. */}
