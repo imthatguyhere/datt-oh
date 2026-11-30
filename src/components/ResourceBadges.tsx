@@ -8,7 +8,24 @@ const POLL_MS = 2000;
 
 /** Shared look of the three badges, matching the header's version badge. */
 const BADGE =
-  "badge badge-outline badge-sm h-[1.4rem] px-2.5 text-[0.8rem] font-semibold whitespace-nowrap tabular-nums brightness-115 select-none";
+  "badge badge-outline badge-sm h-[1.4rem] px-2.5 pt-[1.5px] text-[0.8rem] font-mono font-semibold whitespace-nowrap brightness-115 select-none";
+
+/**
+ * Text that keeps its width as the numbers change. With the mono font every character is the same
+ * width, and the minimum width (in characters) fits the longest plausible reading, so the badge
+ * never resizes and nothing around it shifts.
+ *
+ * @param props.chars - Minimum width in characters.
+ * @param props.children - The reading.
+ * @returns The fixed-width text.
+ */
+function Fixed({ chars, children }: { chars: number; children: string }) {
+  return (
+    <span className="inline-block text-center" style={{ minWidth: `${chars}ch` }}>
+      {children}
+    </span>
+  );
+}
 
 /** Shown in place of a reading that is not available (no GPU counters, or not running in Tauri). */
 const NONE = "–";
@@ -58,16 +75,16 @@ export default function ResourceBadges({ active }: { active: boolean }) {
   return (
     <div data-tauri-drag-region className="flex items-center gap-2">
       <span data-tip="CPU Usage | Total" className={`${BADGE} border-success/40 text-success`}>
-        {cpu}
+        <Fixed chars={13}>{cpu}</Fixed>
       </span>
       <span data-tip="RAM Usage | Total Used / Total Installed" className={`${BADGE} border-accent/40 text-accent`}>
-        {ram}
+        <Fixed chars={26}>{ram}</Fixed>
       </span>
       <span
         data-tip="GPU Usage | Total"
         className={`${BADGE} border-[oklch(70%_0.27_330/0.4)] text-[oklch(70%_0.27_330)]`}
       >
-        {gpu}
+        <Fixed chars={13}>{gpu}</Fixed>
       </span>
     </div>
   );
