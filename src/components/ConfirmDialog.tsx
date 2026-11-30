@@ -120,7 +120,7 @@ export default function ConfirmDialog() {
           <button
             ref={confirmRef}
             type="button"
-            className={`btn ${confirm.danger ? "btn-error" : "btn-primary"}`}
+            className={`btn fx-glow ${confirm.danger ? "fx-error" : "fx-primary"}`}
             onClick={() => answerConfirm(true)}
           >
             {confirm.confirmLabel}

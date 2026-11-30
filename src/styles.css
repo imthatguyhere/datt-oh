@@ -93,6 +93,103 @@ body {
   background: rgba(124, 58, 237, 0.6);
 }
 
+/* ===== Glow style (shared) =====
+   A filled, glowing look with a lighter border and the label/icon "punched out" in the page background
+   colour. It is driven by a tone class and the element's state, so one set of rules serves every button
+   and badge that uses it:
+     .fx-glow              the base look (defaults to the primary tone)
+     .fx-primary|accent|success|info|warning|error   the tone (fill, border and glow colour)
+     .fx-off               forced flat grey (e.g. a toggle that is switched off)
+     .fx-keep              keep the colour even while aria-disabled (e.g. "Install Complete")
+     .fx-pulse             slow pulsing glow for work in progress
+   Buttons gain a brighter, bigger glow on hover. aria-disabled / :disabled elements go flat grey
+   unless they carry .fx-keep. Unlayered on purpose: it must beat daisyUI's layered .btn/.badge rules. */
+.fx-glow {
+  --fx: var(--color-primary);
+  --fx-edge: oklch(61% 0.23 293);
+  background-color: var(--fx);
+  background-image: none;
+  color: var(--color-base-100);
+  border: 1px solid var(--fx-edge);
+  box-shadow:
+    0 0 10px color-mix(in oklab, var(--fx) 75%, transparent),
+    0 0 24px color-mix(in oklab, var(--fx) 40%, transparent);
+  text-shadow: none;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.fx-glow.badge {
+  box-shadow:
+    0 0 7px color-mix(in oklab, var(--fx) 75%, transparent),
+    0 0 16px color-mix(in oklab, var(--fx) 35%, transparent);
+}
+.fx-glow:is(button, [role="button"]):not([aria-disabled="true"], :disabled, .fx-off):hover {
+  background-color: color-mix(in oklab, var(--fx) 90%, white);
+  box-shadow:
+    0 0 14px color-mix(in oklab, var(--fx) 90%, transparent),
+    0 0 32px color-mix(in oklab, var(--fx) 55%, transparent);
+}
+.fx-glow:is([aria-disabled="true"], :disabled):not(.fx-keep),
+.fx-glow.fx-off {
+  --fx: var(--color-base-300);
+  background-color: color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+  border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  box-shadow: none;
+}
+.fx-glow.fx-off:is(button, [role="button"]):hover {
+  background-color: var(--color-base-300);
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+.fx-primary {
+  --fx: var(--color-primary);
+  --fx-edge: oklch(61% 0.23 293);
+}
+.fx-accent {
+  --fx: var(--color-accent);
+  --fx-edge: oklch(88% 0.15 190);
+}
+.fx-success {
+  --fx: var(--color-success);
+  --fx-edge: oklch(78% 0.18 152);
+}
+.fx-info {
+  --fx: var(--color-info);
+  --fx-edge: oklch(78% 0.14 222);
+}
+.fx-warning {
+  --fx: var(--color-warning);
+  --fx-edge: oklch(87% 0.16 88);
+}
+.fx-error {
+  --fx: var(--color-error);
+  --fx-edge: oklch(66% 0.22 20);
+}
+@keyframes fx-glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 10px color-mix(in oklab, var(--fx) 75%, transparent),
+      0 0 24px color-mix(in oklab, var(--fx) 40%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 16px color-mix(in oklab, var(--fx) 95%, transparent),
+      0 0 36px color-mix(in oklab, var(--fx) 60%, transparent);
+  }
+}
+.fx-pulse {
+  animation: fx-glow-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-pulse {
+    animation: none;
+  }
+}
+
 /* Quick flash of the cursor frame, restarted by CursorFx on each character typed into the dropdown. */
 @keyframes fx-blink {
   0% {

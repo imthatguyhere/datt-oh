@@ -15,17 +15,18 @@ const phaseLabel: Record<string, string> = {
 };
 
 /**
- * daisyUI badge class for each install phase.
+ * Glow-style tone class (see `.fx-glow` in styles.css) for each install phase. Work in progress
+ * pulses so the badge reads as "live".
  */
 const phaseBadge: Record<string, string> = {
-  loading: "badge-info",
-  ready: "badge-success",
-  confirming: "badge-info",
-  downloading: "badge-warning",
-  verifying: "badge-warning",
-  running: "badge-warning",
-  complete: "badge-success",
-  failed: "badge-error",
+  loading: "fx-info",
+  ready: "fx-success",
+  confirming: "fx-info",
+  downloading: "fx-warning fx-pulse",
+  verifying: "fx-warning fx-pulse",
+  running: "fx-warning fx-pulse",
+  complete: "fx-success",
+  failed: "fx-error",
 };
 
 /**
@@ -46,7 +47,7 @@ export default function InstallerStatus() {
     <section className="glow-panel card rounded-box p-5">
       <div className={`flex items-center justify-between ${hasDetails ? "mb-3" : ""}`}>
         <h2 className="text-lg font-semibold">Status</h2>
-        <span className={`badge font-bold ${needsSite ? "badge-info" : (phaseBadge[phase] ?? "badge-neutral")}`}>
+        <span className={`badge fx-glow font-bold ${needsSite ? "fx-info" : (phaseBadge[phase] ?? "fx-off")}`}>
           {needsSite ? "Select a Site" : (phaseLabel[phase] ?? phase)}
         </span>
       </div>
