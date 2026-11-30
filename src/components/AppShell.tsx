@@ -199,14 +199,11 @@ export default function AppShell() {
             data-tauri-drag-region
             className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 pt-4 pb-4"
           >
-            <div className="flex items-center gap-3 text-sm text-base-content/60">
-              <CleanupButton />
-              <span>
-                {phase === "ready" && "Select a site, then install."}
-                {phase === "complete" && "Installation complete."}
-                {phase === "failed" && "Review the error and log."}
-                {(phase === "downloading" || phase === "verifying" || phase === "running") && "Please wait..."}
-              </span>
+            <div className="text-sm text-base-content/60">
+              {phase === "ready" && "Select a site, then install."}
+              {phase === "complete" && "Installation complete."}
+              {phase === "failed" && "Review the error and log."}
+              {(phase === "downloading" || phase === "verifying" || phase === "running") && "Please wait..."}
             </div>
             <InstallButton />
           </div>
@@ -227,8 +224,14 @@ export default function AppShell() {
         } ${focused ? "opacity-100" : "opacity-0"}`}
       />
 
-      <footer data-tauri-drag-region className="mx-auto mt-auto w-full max-w-6xl border-t border-base-300 pt-4 text-center text-xs text-base-content/50">
-        By: Tyler Morrison (aka Imthatguyhere | ITGH)
+      <footer
+        data-tauri-drag-region
+        className="mx-auto mt-auto flex w-full max-w-6xl items-center justify-between gap-2 border-t border-base-300 pt-3 text-xs text-base-content/50"
+      >
+        <CleanupButton />
+        <span data-tauri-drag-region className="text-center">By: Tyler Morrison (aka Imthatguyhere | ITGH)</span>
+        {/*=-- Balances the cleanup button so the credit stays centred. */}
+        <span data-tauri-drag-region aria-hidden="true" className="size-8 shrink-0" />
       </footer>
     </div>
   );

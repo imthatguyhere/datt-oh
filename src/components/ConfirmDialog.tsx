@@ -1,20 +1,48 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInstaller } from "../state/installerStore";
 
 /**
  * Modal yes/no dialog driven by the installer store's `confirm` request. Renders nothing when
  * there is no open question. Focus starts on the "No" button (the safe default); Esc answers no.
  *
+ * A request with `notice` set shows only the confirm button (an acknowledgement). With
+ * `autoAcknowledgeSeconds` set, that button shows a ` [Ns]` countdown and answers yes by itself at
+ * zero; closing the dialog any other way first cancels the timer.
+ *
  * @returns The dialog overlay, or `null`.
  */
 export default function ConfirmDialog() {
   const { confirm, answerConfirm } = useInstaller();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
 
-  //=-- Move focus into the dialog when it opens.
+  //=-- Move focus into the dialog when it opens (a notice has no "No" button, so focus the one button).
   useEffect(() => {
-    if (confirm) cancelRef.current?.focus();
+    if (confirm) (confirm.notice ? confirmRef : cancelRef).current?.focus();
   }, [confirm]);
+
+  //=-- Optional auto-acknowledge countdown. The effect is keyed on the open request, so its cleanup
+  //=-- clears the interval whenever the dialog closes (any answer, Esc, or unmount), cancelling the timer.
+  useEffect(() => {
+    const seconds = confirm?.autoAcknowledgeSeconds;
+    if (!confirm || !seconds) {
+      setRemaining(null);
+      return;
+    }
+    let left = seconds;
+    setRemaining(left);
+    const id = window.setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        window.clearInterval(id);
+        answerConfirm(true);
+      } else {
+        setRemaining(left);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [confirm, answerConfirm]);
 
   if (!confirm) return null;
 
@@ -79,16 +107,24 @@ export default function ConfirmDialog() {
         )}
 
         <div className="mt-5 flex justify-end gap-3">
+          {!confirm.notice && (
+            <button
+              ref={cancelRef}
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => answerConfirm(false)}
+            >
+              {confirm.cancelLabel}
+            </button>
+          )}
           <button
-            ref={cancelRef}
+            ref={confirmRef}
             type="button"
-            className="btn btn-ghost"
-            onClick={() => answerConfirm(false)}
+            className={`btn ${confirm.danger ? "btn-error" : "btn-primary"}`}
+            onClick={() => answerConfirm(true)}
           >
-            {confirm.cancelLabel}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => answerConfirm(true)}>
             {confirm.confirmLabel}
+            {remaining !== null ? ` [${remaining}s]` : ""}
           </button>
         </div>
       </div>
