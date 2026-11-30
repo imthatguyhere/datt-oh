@@ -20,6 +20,9 @@ import {
   watchMaximized,
 } from "../lib/tauri";
 
+/** Minimum time (ms, counted from page load) the loading spinner stays up, so it never just flashes. */
+const MIN_SPLASH_MS = 1500;
+
 /** localStorage key remembering the cursor-effects mode (`full`, `cursor` or `off`). */
 const FX_STORAGE_KEY = "datt-oh.cursorFx";
 
@@ -57,6 +60,14 @@ export default function AppShell() {
   const [focused, setFocused] = useState(true);
   const [isMaximized, setIsMaximized] = useState(false);
   const [fxMode, setFxMode] = useState<FxMode>(readFxPref);
+  //=-- True once the spinner has been up for MIN_SPLASH_MS since the page loaded.
+  const [splashDone, setSplashDone] = useState(() => performance.now() >= MIN_SPLASH_MS);
+
+  useEffect(() => {
+    if (splashDone) return;
+    const id = window.setTimeout(() => setSplashDone(true), Math.max(0, MIN_SPLASH_MS - performance.now()));
+    return () => window.clearTimeout(id);
+  }, [splashDone]);
 
   /**
    * Advances the cursor effects (full, then cursor only, then off) and remembers the choice for the next launch.
@@ -184,7 +195,7 @@ export default function AppShell() {
         <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} />
       </div>
 
-      {phase === "loading" ? (
+      {phase === "loading" || !splashDone ? (
         <div className="flex flex-col items-center justify-center gap-4 py-24 text-base-content/70">
           <span className="loading loading-spinner loading-lg text-primary" />
           <p>Loading configuration...</p>
@@ -220,7 +231,8 @@ export default function AppShell() {
         </>
       )}
 
-      <ConfirmDialog />
+      {/*=-- Held back with the splash so a dialog (e.g. the leftover-installer prompt) never appears over the spinner. */}
+      {splashDone && <ConfirmDialog />}
 
       <TooltipLayer />
 
