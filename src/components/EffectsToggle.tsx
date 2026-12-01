@@ -13,7 +13,7 @@ const MODE_TEXT: Record<FxMode, { tip: string; label: string }> = {
 
 /**
  * Header button that cycles the cursor effects: full, cursor only, then off. Full is the glowing
- * purple button with the fireworks burst punched out in the page background colour; cursor only is
+ * purple button with a cursor arrow icon; cursor only is
  * the same button in a muted, greyed purple; off is flat grey with a diagonal slice through the icon.
  *
  * @param props.mode - The current mode.
@@ -45,9 +45,8 @@ export default function EffectsToggle({ mode, onCycle }: { mode: FxMode; onCycle
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        {/*=-- Fireworks burst: eight rays around a centre point, with sparks at the tips. */}
-        <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />
-        <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        {/*=-- Mouse cursor arrow. */}
+        <path d="M5 3l14 7.5-6 2-2.5 6.5z" transform="translate(1 1.5)" fill="currentColor" fillOpacity="0.25" />
         {off && (
           <>
             {/*=-- The slice: a wide gap line in the button colour, then the visible stroke on top. */}

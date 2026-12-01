@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Header from "./Header";
 import SiteSelect from "./SiteSelect";
 import InstallerStatus from "./InstallerStatus";
@@ -8,9 +8,11 @@ import ErrorPanel from "./ErrorPanel";
 import CleanupButton from "./CleanupButton";
 import ConfirmDialog from "./ConfirmDialog";
 import CursorFx from "./CursorFx";
+import FireworksShow from "./FireworksShow";
 import ResourceBadges from "./ResourceBadges";
 import TooltipLayer from "./TooltipLayer";
 import type { FxMode } from "./EffectsToggle";
+import type { ShowMode } from "./FireworksToggle";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
@@ -27,6 +29,11 @@ const PROJECT_URL = "https://github.com/imthatguyhere/datt-oh";
 /** Minimum time (ms, counted from page load) the loading spinner stays up, so it never just flashes. */
 const MIN_SPLASH_MS = 1500;
 
+/** Logo clicks needed to trigger the fireworks easter egg... */
+const LOGO_CLICKS_NEEDED = 10;
+/** ...within this many milliseconds. */
+const LOGO_CLICK_WINDOW_MS = 5000;
+
 /** localStorage key remembering the cursor-effects mode (`full`, `cursor` or `off`). */
 const FX_STORAGE_KEY = "datt-oh.cursorFx";
 
@@ -41,6 +48,23 @@ function readFxPref(): FxMode {
     return saved === "off" || saved === "cursor" ? saved : "full";
   } catch {
     return "full";
+  }
+}
+
+/** localStorage key remembering the fireworks-show mode (`full`, `lite` or `off`). */
+const SHOW_STORAGE_KEY = "datt-oh.showMode";
+
+/**
+ * Reads the saved fireworks-show mode. Anything unrecognised (or nothing saved) is `lite`.
+ *
+ * @returns The saved mode, defaulting to `lite`.
+ */
+function readShowPref(): ShowMode {
+  try {
+    const saved = localStorage.getItem(SHOW_STORAGE_KEY);
+    return saved === "full" || saved === "off" ? saved : "lite";
+  } catch {
+    return "lite";
   }
 }
 
@@ -66,6 +90,61 @@ export default function AppShell() {
   const [fxMode, setFxMode] = useState<FxMode>(readFxPref);
   //=-- True once the spinner has been up for MIN_SPLASH_MS since the page loaded.
   const [splashDone, setSplashDone] = useState(() => performance.now() >= MIN_SPLASH_MS);
+
+  //=-- The running fireworks show (null when idle). A new `id` remounts the overlay, restarting the show.
+  const [show, setShow] = useState<{ id: number; banner: string; mode: ShowMode } | null>(null);
+  const [showMode, setShowMode] = useState<ShowMode>(readShowPref);
+  //=-- Latest mode, so `startShow` stays stable and always reads the current choice.
+  const showModeRef = useRef(showMode);
+  showModeRef.current = showMode;
+  const showSeq = useRef(0);
+  const logoClicks = useRef<number[]>([]);
+  const prevPhase = useRef(phase);
+
+  /**
+   * Starts (or restarts) the fireworks show. Skipped when the OS asks for reduced motion.
+   *
+   * @param banner - Text for the glitch banner.
+   */
+  const startShow = useCallback((banner: string) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    showSeq.current += 1;
+    setShow({ id: showSeq.current, banner, mode: showModeRef.current });
+  }, []);
+
+  /**
+   * Advances the fireworks show mode (full, then lite, then text and smiley only) and remembers it.
+   */
+  const cycleShow = () => {
+    const next: ShowMode = showMode === "full" ? "lite" : showMode === "lite" ? "off" : "full";
+    setShowMode(next);
+    try {
+      localStorage.setItem(SHOW_STORAGE_KEY, next);
+    } catch {
+      //=-- Storage unavailable; the choice just will not persist.
+    }
+  };
+
+  //=-- Fireworks when an install finishes successfully.
+  useEffect(() => {
+    if (prevPhase.current !== "complete" && phase === "complete") startShow("Install Complete");
+    prevPhase.current = phase;
+  }, [phase, startShow]);
+
+  /**
+   * Counts logo clicks and starts the show after {@link LOGO_CLICKS_NEEDED} within {@link LOGO_CLICK_WINDOW_MS}.
+   */
+  const onLogoClick = useCallback(() => {
+    const now = performance.now();
+    const recent = logoClicks.current.filter((t) => now - t < LOGO_CLICK_WINDOW_MS);
+    recent.push(now);
+    if (recent.length >= LOGO_CLICKS_NEEDED) {
+      logoClicks.current = [];
+      startShow("You Click Fast!");
+    } else {
+      logoClicks.current = recent;
+    }
+  }, [startShow]);
 
   useEffect(() => {
     if (splashDone) return;
@@ -196,7 +275,7 @@ export default function AppShell() {
           scrolled ? "bg-base-100/95 shadow-lg shadow-black/40 backdrop-blur-md" : "bg-transparent"
         }`}
       >
-        <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} />
+        <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} showMode={showMode} onCycleShow={cycleShow} onLogoClick={onLogoClick} />
       </div>
 
       {phase === "loading" || !splashDone ? (
@@ -239,6 +318,8 @@ export default function AppShell() {
       {splashDone && <ConfirmDialog />}
 
       <TooltipLayer />
+
+      {show && <FireworksShow key={show.id} banner={show.banner} mode={show.mode} onDone={() => setShow(null)} />}
 
       {fxMode !== "off" && <CursorFx focused={focused} canDrag={!isMaximized} reticle={fxMode === "full"} />}
 
