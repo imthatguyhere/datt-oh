@@ -1,6 +1,7 @@
 import logo from "../../resources/logo.webp";
 import { useInstaller } from "../state/installerStore";
 import EffectsToggle, { type FxMode } from "./EffectsToggle";
+import FireworksToggle, { type ShowMode } from "./FireworksToggle";
 import WindowControls from "./WindowControls";
 
 /**
@@ -12,6 +13,8 @@ import WindowControls from "./WindowControls";
  * @param props.maximized - Whether the window is maximized (drives the maximize/restore control).
  * @param props.fxMode - The cursor-effects mode (drives the effects toggle).
  * @param props.onCycleFx - Advances the cursor-effects mode.
+ * @param props.showMode - The fireworks-show mode (drives the fireworks toggle).
+ * @param props.onCycleShow - Advances the fireworks-show mode.
  * @param props.onLogoClick - Called on each click of the logo (`AppShell` counts them to trigger the fireworks).
  * @returns The header element.
  */
@@ -20,12 +23,16 @@ export default function Header({
   maximized,
   fxMode,
   onCycleFx,
+  showMode,
+  onCycleShow,
   onLogoClick,
 }: {
   fullWidth: boolean;
   maximized: boolean;
   fxMode: FxMode;
   onCycleFx: () => void;
+  showMode: ShowMode;
+  onCycleShow: () => void;
   onLogoClick: () => void;
 }) {
   const { config, appVersion } = useInstaller();
@@ -64,6 +71,7 @@ export default function Header({
           </span>
         )}
         <div className="flex items-center gap-2.5">
+          <FireworksToggle mode={showMode} onCycle={onCycleShow} />
           <EffectsToggle mode={fxMode} onCycle={onCycleFx} />
           <span aria-hidden="true" className="h-5 w-px bg-linear-to-b from-transparent via-base-content/30 to-transparent" />
           <WindowControls maximized={maximized} />

@@ -12,6 +12,7 @@ import FireworksShow from "./FireworksShow";
 import ResourceBadges from "./ResourceBadges";
 import TooltipLayer from "./TooltipLayer";
 import type { FxMode } from "./EffectsToggle";
+import type { ShowMode } from "./FireworksToggle";
 import { useInstaller } from "../state/installerStore";
 import {
   fitWindowHeight,
@@ -50,6 +51,23 @@ function readFxPref(): FxMode {
   }
 }
 
+/** localStorage key remembering the fireworks-show mode (`full`, `lite` or `off`). */
+const SHOW_STORAGE_KEY = "datt-oh.showMode";
+
+/**
+ * Reads the saved fireworks-show mode. Anything unrecognised (or nothing saved) is `lite`.
+ *
+ * @returns The saved mode, defaulting to `lite`.
+ */
+function readShowPref(): ShowMode {
+  try {
+    const saved = localStorage.getItem(SHOW_STORAGE_KEY);
+    return saved === "full" || saved === "off" ? saved : "lite";
+  } catch {
+    return "lite";
+  }
+}
+
 /**
  * Top-level layout: header, site/status column, log panel, action row, and footer.
  *
@@ -74,7 +92,11 @@ export default function AppShell() {
   const [splashDone, setSplashDone] = useState(() => performance.now() >= MIN_SPLASH_MS);
 
   //=-- The running fireworks show (null when idle). A new `id` remounts the overlay, restarting the show.
-  const [show, setShow] = useState<{ id: number; banner: string } | null>(null);
+  const [show, setShow] = useState<{ id: number; banner: string; mode: ShowMode } | null>(null);
+  const [showMode, setShowMode] = useState<ShowMode>(readShowPref);
+  //=-- Latest mode, so `startShow` stays stable and always reads the current choice.
+  const showModeRef = useRef(showMode);
+  showModeRef.current = showMode;
   const showSeq = useRef(0);
   const logoClicks = useRef<number[]>([]);
   const prevPhase = useRef(phase);
@@ -87,8 +109,21 @@ export default function AppShell() {
   const startShow = useCallback((banner: string) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     showSeq.current += 1;
-    setShow({ id: showSeq.current, banner });
+    setShow({ id: showSeq.current, banner, mode: showModeRef.current });
   }, []);
+
+  /**
+   * Advances the fireworks show mode (full, then lite, then text and smiley only) and remembers it.
+   */
+  const cycleShow = () => {
+    const next: ShowMode = showMode === "full" ? "lite" : showMode === "lite" ? "off" : "full";
+    setShowMode(next);
+    try {
+      localStorage.setItem(SHOW_STORAGE_KEY, next);
+    } catch {
+      //=-- Storage unavailable; the choice just will not persist.
+    }
+  };
 
   //=-- Fireworks when an install finishes successfully.
   useEffect(() => {
@@ -240,7 +275,7 @@ export default function AppShell() {
           scrolled ? "bg-base-100/95 shadow-lg shadow-black/40 backdrop-blur-md" : "bg-transparent"
         }`}
       >
-        <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} onLogoClick={onLogoClick} />
+        <Header fullWidth={isMaximized} maximized={isMaximized} fxMode={fxMode} onCycleFx={cycleFx} showMode={showMode} onCycleShow={cycleShow} onLogoClick={onLogoClick} />
       </div>
 
       {phase === "loading" || !splashDone ? (
@@ -284,7 +319,7 @@ export default function AppShell() {
 
       <TooltipLayer />
 
-      {show && <FireworksShow key={show.id} banner={show.banner} onDone={() => setShow(null)} />}
+      {show && <FireworksShow key={show.id} banner={show.banner} mode={show.mode} onDone={() => setShow(null)} />}
 
       {fxMode !== "off" && <CursorFx focused={focused} canDrag={!isMaximized} reticle={fxMode === "full"} />}
 

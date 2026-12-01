@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { ShowMode } from "./FireworksToggle";
 
 /** Neon hues (degrees): magenta, cyan, purple, lime, yellow, hot pink, electric blue. */
 const HUES = [320, 185, 270, 85, 55, 345, 215] as const;
@@ -17,6 +18,10 @@ const BURST_TYPES = 9;
 /** Rocket gravity (px/s², before scaling). Rockets are aimed so they peak at their burst height. */
 const ROCKET_GRAVITY = 420;
 /** Second the steady launches stop and the finale barrage starts. */
+/** Fraction of the regular fireworks kept in the lite mode. */
+const LITE_KEEP = 0.35;
+/** In the text-and-smiley-only mode, the second the smiley rocket launches. */
+const OFF_SMILEY_S = 0.8;
 const FINALE_START_S = 5.2;
 /** Second the finale barrage stops launching. */
 const FINALE_END_S = 7.6;
@@ -738,10 +743,13 @@ function makeBackground(scene: Scene) {
 /**
  * Builds the sorted list of launch times: a steady stream, then a rapid finale barrage.
  *
+ * @param mode - The show mode: `lite` thins the list out and `off` returns none.
  * @returns Launch times in seconds from the start of the show.
  */
-function buildSchedule(): number[] {
+function buildSchedule(mode: ShowMode): number[] {
   const times: number[] = [];
+  //=-- Text and smiley only: no regular fireworks at all.
+  if (mode === "off") return times;
   //=-- Steady stream, with the odd volley of two or three rockets at once.
   for (let t = 0.3; t < FINALE_START_S; t += rnd(0.14, 0.3)) {
     times.push(t);
@@ -749,7 +757,8 @@ function buildSchedule(): number[] {
   }
   //=-- Finale: a pair of rockets every 60 ms.
   for (let t = FINALE_START_S; t < FINALE_END_S; t += 0.06) times.push(t, t);
-  return times;
+  //=-- Lite: keep only about a third of them.
+  return mode === "lite" ? times.filter(() => Math.random() < LITE_KEEP) : times;
 }
 
 /**
@@ -1129,10 +1138,11 @@ function drawNozzles(ctx: CanvasRenderingContext2D, scene: Scene, sprites: HTMLC
  * Purely decorative: it is `aria-hidden` and never receives pointer events.
  *
  * @param props.banner - Text for the glitch banner (empty for none).
+ * @param props.mode - `full` plays everything; `lite` drops the bottom fountains and side tubes and launches fewer fireworks; `off` shows only the banner and the final smiley.
  * @param props.onDone - Called once the show has finished.
  * @returns The overlay element.
  */
-export default function FireworksShow({ banner, onDone }: { banner: string; onDone: () => void }) {
+export default function FireworksShow({ banner, mode, onDone }: { banner: string; mode: ShowMode; onDone: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   //=-- Latest callback, so the effect below can run exactly once per mount.
   const doneRef = useRef(onDone);
@@ -1161,7 +1171,9 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       shocks: [],
       flashes: [],
     };
-    const launches = buildSchedule();
+    const launches = buildSchedule(mode);
+    const full = mode === "full";
+    const bare = mode === "off";
     let nextLaunch = 0;
     //=-- When the grand finale rocket launched and when it burst (null until then).
     let smileyAt: number | null = null;
@@ -1221,7 +1233,7 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       }
 
       //=-- The bottom row of particle fountains.
-      emitFountains(scene, t, dt);
+      if (full) emitFountains(scene, t, dt);
 
       //=-- Launch anything that is due.
       while (nextLaunch < launches.length && t >= launches[nextLaunch]) {
@@ -1235,7 +1247,7 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
           nextLaunch >= launches.length &&
           rockets.length === 0 &&
           particles.length <= SMILEY_CALM_PARTICLES &&
-          t > FOUNTAINS_DONE_S;
+          t > (full ? FOUNTAINS_DONE_S : bare ? OFF_SMILEY_S : FINALE_END_S);
         if (calm || t >= SMILEY_LATEST_S) {
           smileyAt = t;
           launchSmiley(scene);
@@ -1320,11 +1332,13 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       ctx.globalCompositeOperation = "lighter";
 
       //=-- Braindance surface and data streams sit furthest back.
-      drawSurface(ctx, scene, t, dim);
-      drawStreams(ctx, scene, dim);
+      if (!bare) {
+        drawSurface(ctx, scene, t, dim);
+        drawStreams(ctx, scene, dim);
+      }
 
       //=-- Background pixels: snapped to a 4 px grid so they hop in steps, flickering, behind the lasers.
-      for (const b of scene.bg) {
+      for (const b of bare ? [] : scene.bg) {
         const flicker = 0.5 + 0.5 * Math.sin(t * b.rate + b.seed);
         ctx.globalAlpha = b.a * flicker * dim;
         ctx.fillStyle = SOLID[b.hue];
@@ -1333,11 +1347,11 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       ctx.globalAlpha = 1;
 
       //=-- Light rigs (cones, lasers, side tubes, top lights, bottom flashes) fade out a little before the end.
-      const rig = dim * rigFade;
+      const rig = bare ? 0 : dim * rigFade;
       if (rig > 0) drawCones(ctx, scene, t, rig);
 
       //=-- Eight lasers sweeping across the window; they pulse gently (about 2 Hz, ±25%) and are a little brighter during the finale.
-      const laser = Math.min(1, t / 0.6) * rigFade;
+      const laser = bare ? 0 : Math.min(1, t / 0.6) * rigFade;
       if (laser > 0) {
         const len = Math.hypot(w, h);
         const hot = t > FINALE_START_S ? 1.5 : 1;
@@ -1361,8 +1375,10 @@ export default function FireworksShow({ banner, onDone }: { banner: string; onDo
       }
 
       if (rig > 0) {
-        drawNozzles(ctx, scene, sprites, t, rig);
-        drawTubes(ctx, scene, t, rig);
+        if (full) {
+          drawNozzles(ctx, scene, sprites, t, rig);
+          drawTubes(ctx, scene, t, rig);
+        }
         drawLights(ctx, scene, sprites, t, rig);
       }
 
