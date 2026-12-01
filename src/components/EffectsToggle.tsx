@@ -46,7 +46,7 @@ export default function EffectsToggle({ mode, onCycle }: { mode: FxMode; onCycle
         aria-hidden="true"
       >
         {/*=-- Mouse cursor arrow. */}
-        <path d="M5 3l14 7.5-6 2-2.5 6.5z" fill="currentColor" fillOpacity="0.25" />
+        <path d="M5 3l14 7.5-6 2-2.5 6.5z" transform="translate(1 1.5)" fill="currentColor" fillOpacity="0.25" />
         {off && (
           <>
             {/*=-- The slice: a wide gap line in the button colour, then the visible stroke on top. */}
