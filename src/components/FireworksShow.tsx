@@ -1200,6 +1200,19 @@ export default function FireworksShow({ banner, mode, onDone }: { banner: string
     window.addEventListener("resize", resize);
 
     /**
+     * Esc cancels the show. It is handled in the capture phase and marked as handled, so the same
+     * press does not also restore a maximized window.
+     *
+     * @param e - The keyboard event.
+     */
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      doneRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+
+    /**
      * Advances the simulation and draws one frame.
      *
      * @param now - The animation-frame timestamp (ms).
@@ -1444,6 +1457,7 @@ export default function FireworksShow({ banner, mode, onDone }: { banner: string
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, []);
 
