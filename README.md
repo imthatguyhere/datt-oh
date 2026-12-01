@@ -58,13 +58,21 @@ Copy `.env.example` to `.env` and adjust as needed.
 
 ### JSON config
 
-The JSON config may be a local file or an HTTP(S) URL. See `config.json` for a complete example. The `app` section sets the header branding (and the window title): `title` and `subtitle`; a missing `subtitle` is simply not shown. The footer credit is hardcoded in the UI. The `v<version>` header badge is not configurable — it is read from the built app (`version` in `src-tauri/Cargo.toml`, the single source of truth — `tauri.conf.json` deliberately has no `version`, and `package.json` is overwritten from it on every dev/build, so never edit its version by hand) so it always matches the binary. Sites are customer/site objects; the selected site's `siteUid` (the UID Datto RMM assigns to the site) is substituted into the agent download URL, which is what ties the installed agent to that site.
+The JSON config can be a local file or an HTTP(S) URL. See `config.json` for a complete example.
 
-The download URL comes from `installer.downloadUrlTemplate` (default `https://{{platform}}.rmm.datto.com/download-agent/windows/{{siteUid}}`), with `{{platform}}` taken from `installer.platform`, `PLATFORM`, or `/platform`. `/installerUrl` bypasses the template entirely. Verify the template against the agent download link shown in your own Datto RMM site settings, since the format can differ per platform/region.
+- **`app`**: header branding and window title (`title`, `subtitle`). A missing `subtitle` is simply not shown. The footer credit is hardcoded in the UI.
+- **Version badge**: the `v<version>` badge in the header isn't configurable. It is read from the built app, so it always matches the binary. The single source of truth is `version` in `src-tauri/Cargo.toml`. `tauri.conf.json` deliberately has no `version`, and `package.json` is overwritten from Cargo on every dev/build, so never edit its version by hand.
+- **`sites`**: customer sites. The selected site's `siteUid` (the UID Datto RMM assigns to it) is substituted into the agent download URL, which is what ties the installed agent to that site.
 
-The Datto agent installer needs no site argument, so the app passes none; the only way to supply installer switches is the raw `/extraArgs` CLI/env value. `installer.successExitCodes` (default `[0, 3010]`) lists exit codes treated as success.
+**Download URL.** It comes from `installer.downloadUrlTemplate` (default `https://{{platform}}.rmm.datto.com/download-agent/windows/{{siteUid}}`). `{{platform}}` is taken from `installer.platform`, `PLATFORM`, or `/platform`. `/installerUrl` bypasses the template entirely. Check the template against the agent download link in your own Datto RMM site settings, because the format can differ by platform or region.
+
+**Installer arguments.** The Datto agent installer needs no site argument, so the app passes none. The only way to supply installer switches is the raw `/extraArgs` CLI/env value.
+
+**Success codes.** `installer.successExitCodes` (default `[0, 3010]`) lists the exit codes treated as success.
 
 ## Usage
+
+datt-oh runs in one of two modes: **UI mode** (the default) for installing by hand, and **silent mode** for scripts and unattended installs.
 
 ### UI mode
 
@@ -73,9 +81,45 @@ datt-oh.exe
 datt-oh.exe /config=https://example.com/datto-config.json
 ```
 
-Shows the main window (titled from `app.title` in the config, grows automatically if its content outgrows it but never shrinks on its own, and frameless: drag any background area to move it, and use the green/yellow/red buttons at the top right to maximize, minimize, or close; `F11` toggles maximize, and `Esc` restores the window while maximized) with a site dropdown (type to fuzzy-filter the list; starting on a `----------` placeholder, so the Install Agent button stays disabled until a valid site is chosen; `defaults.siteId` pre-selects a site) and status on the left and a live log panel on the right. Clicking **Install Agent** asks for confirmation (yes/no) before anything is downloaded; once the file is downloaded it is verified (SHA-256 hash, the optional `installer.sha256` checksum, and the Authenticode signature) and a second yes/no dialog shows the results (with warnings for an unsigned installer or a skipped checksum) before the installer is run. A hash that contradicts a configured `installer.sha256` aborts the install. Answering No at either step cancels cleanly (a downloaded file is kept on disk).
+#### **Installing an agent**
 
-On startup (and again when **Install Agent** is pressed), if an installer already exists at the save path (`/savepath` override, else `installer.defaultSavePath`), it is verified and a dialog shows its details (path, size, SHA-256, signature) and asks whether to run it. Answering No then asks whether to delete it (**Keep it** leaves the file untouched). A file whose hash contradicts `installer.sha256` is not offered for install, only for deletion. A themed neon cursor and a trailing reticle that frames whatever you hover replace the plain pointer; the fireworks button in the header cycles full effects, cursor only (muted purple button), and off (remembered between launches). A fireworks show plays when an install finishes. The author credit at the bottom left of the footer is a link that opens the project's GitHub page in your default browser. Three badges at the bottom right of the footer show CPU (green), RAM (cyan) and GPU (magenta) usage as `this app | whole machine` (the app's figure includes its WebView2 subprocesses); hover one for its label. After the installer runs (whether it succeeds or fails) a dialog offers to delete the installer file. A glowing red paint-brush button (icon punched out in the background colour) at the left of the footer (tooltip "Cleanup Old Install Files") offers the same deletion on demand, after a confirmation; with no file to delete it shows a notice with an **Acknowledge [15s]** button that counts down and closes itself (closing it earlier cancels the timer). When the window is closed (close button, Alt+F4, taskbar) and an installer is still on disk, a dialog asks whether to delete it before exiting; this is skipped while a download, verification or install is running.
+1. Pick a customer site from the dropdown. Type to filter the list. **Install Agent** stays disabled until you choose a real site (the `----------` placeholder doesn't count). Set `defaults.siteId` in the config to pre-select one.
+2. Click **Install Agent** and confirm. Nothing is downloaded until you say yes.
+3. After the download, the app checks the file: its SHA-256 hash, the optional `installer.sha256` checksum, and the Authenticode signature. A second dialog shows the results, with warnings if the installer is unsigned or the checksum was skipped.
+4. Confirm again and the installer runs. If the hash contradicts a configured `installer.sha256`, the install is aborted.
+
+Answering No at either step cancels cleanly. A file that was already downloaded stays on disk.
+
+#### **If an installer is already on disk**
+
+On startup, and again when you press **Install Agent**, the app looks for an installer at the save path (the `/savepath` override, otherwise `installer.defaultSavePath`). If it finds one, it verifies it and shows the path, size, SHA-256 and signature, then asks whether to run it.
+
+- Answer No and it asks whether to delete the file. **Keep it** leaves the file alone.
+- A file whose hash contradicts `installer.sha256` is never offered for install, only for deletion.
+
+#### **Cleaning up**
+
+- After the installer runs, whether it succeeds or fails, a dialog offers to delete the installer file.
+- The red paint-brush button at the left of the footer (tooltip "Cleanup Old Install Files") does the same on demand, after a confirmation. If there is nothing to delete, you get a notice with an **Acknowledge [15s]** button that closes itself after 15 seconds, or sooner if you click it.
+- Closing the window (close button, Alt+F4, taskbar) while an installer is still on disk asks whether to delete it first. This is skipped while a download, verification or install is running.
+
+#### **The window**
+
+- The title comes from `app.title` in the config.
+- It grows if its content outgrows it, but never shrinks on its own.
+- It has no frame. Drag any background area to move it, and use the green, yellow and red buttons at the top right to maximize, minimize or close.
+- `F11` toggles maximize, and `Esc` restores the window while it is maximized.
+- The left side holds the site dropdown and status. The right side is a live log panel.
+
+#### **Effects and extras**
+
+- A neon cursor and a trailing reticle that frames whatever you hover replace the plain pointer.
+- Two buttons in the header control the effects. Each cycles through three states when clicked, and your choice is remembered between launches. Hover a button to see its current state.
+  - **Cursor effects** (cursor arrow icon): *Full* (the themed cursor plus the reticle), *Cursor Only* (muted purple button; the themed cursor without the reticle), or *Off* (the normal Windows cursor).
+  - **Fireworks show** (burst icon): *Full* (everything), *Lite* (the default; no bottom fountains or side tubes, and fewer fireworks), or *Text + Smiley Only* (just the banner and the final smiley).
+- The fireworks show plays when an install finishes. Press `Esc` to cancel it. It is skipped if Windows is set to reduce motion.
+- Three badges at the bottom right of the footer show CPU (green), RAM (cyan) and GPU (magenta) usage as `this app | whole machine`. The app's figure includes its WebView2 subprocesses. Hover a badge for its label.
+- The author credit at the bottom left of the footer opens the project's GitHub page in your default browser.
 
 ### Silent mode
 
@@ -85,34 +129,74 @@ datt-oh.exe -silent -site 77FORT -config C:\Path\config.json
 datt-oh.exe /mode=silent /site=77FORT
 ```
 
-Silent mode never shows a window and asks no questions. It resolves the site, downloads the installer, verifies it (aborting with exit code `9` if a configured `installer.sha256` does not match), runs it, writes a log, and exits with a meaningful code.
+Silent mode never shows a window and never asks a question. It:
+
+1. resolves the site,
+2. downloads the installer,
+3. verifies it (exit code `9` if a configured `installer.sha256` doesn't match),
+4. runs it,
+5. writes a log, and
+6. exits with a code that tells you what happened (see [Silent-mode exit codes](#silent-mode-exit-codes)).
 
 ### CLI arguments
 
-Both `/arg` and `-arg` styles are supported, with `=value` or space-separated values, including quoted paths:
+Both `/arg` and `-arg` styles work, with either `=value` or a space before the value. Quote paths that contain spaces.
+
+| Argument | What it does |
+| --- | --- |
+| `/silent` or `-silent` | Run in silent mode |
+| `/mode=ui` or `-mode=silent` | Pick the mode explicitly |
+| `/config=<path-or-url>` | Local path or URL of the JSON config |
+| `/site=<id>` or `-siteId <id>` | Site ID from the config's `sites` list |
+| `/siteUid=<uid>` | Override the site's UID |
+| `/platform=<name>` | Datto RMM platform, e.g. `concord` |
+| `/installerUrl=<url>` | Download from this exact URL, skipping the template |
+| `/savePath=<path>` | Where to save the installer |
+| `/extraArgs="<args>"` | Raw switches to pass to the installer |
+| `/logPath=<path>` | Where to write the log file |
+
+Examples:
 
 ```powershell
-/silent | -silent
-/mode=ui | -mode=silent
-/config=path-or-url | -config "C:\Path\config.json"
+/config=https://example.com/datto-config.json
+-config "C:\Path\config.json"
 /installerUrl=https://concord.rmm.datto.com/download-agent/windows/<siteUid>
 /savePath="C:\ProgramData\datt-oh\DattoAgent\AgentSetup.exe"
-/site=77FORT | -siteId 77FORT
-/platform=concord
 /siteUid=00000000-0000-0000-0000-000000000001
-/extraArgs="<raw installer args>"
 /logPath="C:\ProgramData\datt-oh\logs\installer.log"
 ```
 
 ## Generating the site list
 
-`npm run sites` (alias `npm run configurator`) pulls every site from the Datto RMM API and writes `sites.json` in the repo root, then prints the file's full path. It is a developer tool and is not part of the app; the output is gitignored because it holds real customer data. Copy its `sites` array into `config.json`.
+`npm run sites` (alias `npm run configurator`) pulls every site from the Datto RMM API and writes `sites.json` in the repo root, then prints the file's full path. It is a developer tool, not part of the app. The output is gitignored because it holds real customer data. Copy its `sites` array into `config.json`.
 
-Anything not set in the environment or `.env` is asked for in the terminal: `DATTO_API_KEY`, `DATTO_API_SECRET` (typed hidden) and the platform. Create the keys in Datto RMM under Setup > Users > your user > API Access. The platform is set by `--platform` or `PLATFORM`; if neither is set it is asked for, defaulting to `installer.platform` from `config.json` (press Enter to accept). Give a short name like `vidal` to use `https://vidal-api.centrastage.net`, or a full `http(s)://` URL to use it as given. With no terminal (for example when piped) a missing value is an error instead of a prompt. `--out <file>` (or `SITES_OUT`) changes the output path. Requires Node 22.18 or newer, which runs the TypeScript script directly.
+Requires Node 22.18 or newer, which runs the TypeScript script directly.
 
-Datto sites only have a name, so a name is split into short name and display name at its first spaced dash (` - `, ` – `, ` — `), colon, or semicolon (`77FORT - Fortress Security`, `77FORT: Fortress Security`); an unspaced hyphen like `Coca-Cola` is not a delimiter. A name with no delimiter is used as both. Ids come from the short name (a `-2` suffix is added on collision), sites are sorted by short name, the built-in "Deleted Devices" site is skipped, and a site with no name is called `Site <first 8 chars of its UID>`. Review the result before using it.
+### Credentials and options
 
-To fix names that Datto gets wrong (for example a site named only by its code), put them in `scripts/site-names.json` (gitignored, since it lists customers): a key is a Datto site name or code, and the value is the display name, or `{ "shortName": ..., "displayName": ... }` to change the short name too. A code key only applies to a site whose Datto name has no delimiter; use the full Datto name as the key for sites that share a code. The run reports how many fixes applied and lists any that matched no site.
+Anything not set in the environment or `.env` is asked for in the terminal:
+
+- `DATTO_API_KEY` and `DATTO_API_SECRET` (the secret is typed hidden). Create the keys in Datto RMM under Setup > Users > your user > API Access.
+- The platform, set by `--platform` or `PLATFORM`. If neither is set, you are asked, defaulting to `installer.platform` from `config.json` (press Enter to accept). A short name like `vidal` uses `https://vidal-api.centrastage.net`; a full `http(s)://` URL is used as given.
+
+With no terminal (for example when piped), a missing value is an error instead of a prompt. `--out <file>` (or `SITES_OUT`) changes the output path.
+
+### How names are handled
+
+Datto sites only have a name, so the script splits it into a short name and a display name at the first spaced dash (` - `, ` – `, ` — `), colon, or semicolon. For example, `77FORT - Fortress Security` and `77FORT: Fortress Security` both become `77FORT` and `Fortress Security`. An unspaced hyphen like `Coca-Cola` is not a delimiter, and a name with no delimiter is used as both.
+
+- Ids come from the short name, with a `-2` suffix added on collision.
+- Sites are sorted by short name.
+- The built-in "Deleted Devices" site is skipped.
+- A site with no name is called `Site <first 8 chars of its UID>`.
+
+Review the result before using it.
+
+### Fixing names Datto gets wrong
+
+Put corrections in `scripts/site-names.json` (gitignored, since it lists customers). Each key is a Datto site name or code. The value is either the display name, or `{ "shortName": ..., "displayName": ... }` to change the short name too.
+
+A code key only applies to a site whose Datto name has no delimiter; use the full Datto name as the key for sites that share a code. The run reports how many fixes applied and lists any that matched no site.
 
 ## Output
 
