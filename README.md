@@ -24,6 +24,9 @@ npm run tauri dev    # run in development (hot reload)
 npm run tauri build  # produce a production Windows bundle
 npm run typecheck    # TypeScript-only check (tsc --noEmit)
 npm run sync         # sync version + app icons without building
+npm run dev          # Vite dev server only (no Tauri window)
+npm run build        # tsc + vite build (frontend only, into dist/)
+npm run sites        # developer tool: generate sites.json from the Datto RMM API
 ```
 
 `npm run tauri dev` and `npm run tauri build` first copy the version from `src-tauri/Cargo.toml` into `package.json`/`package-lock.json`, then automatically regenerate the app icons from `resources/logo.webp` / `resources/logo.ico` and clear the cached app build when either file changes (unchanged logos are skipped). `logo.webp` must be square.
@@ -43,7 +46,7 @@ Configuration is resolved from several sources, in this order of precedence:
 | Variable        | Purpose                                                                        |
 | --------------- | ------------------------------------------------------------------------------ |
 | `MODE`          | `ui` or `silent`                                                               |
-| `SILENT`        | `1`/`true`/`yes` enables silent mode                                           |
+| `SILENT`        | `1`/`true`/`yes`/`on` enables silent mode                                      |
 | `CONFIG`        | Local path or web URL to the JSON config                                       |
 | `INSTALLER_URL` | URL to download the Datto installer from                                       |
 | `SAVE_PATH`     | Full local path where the installer should be saved                            |
@@ -54,7 +57,7 @@ Configuration is resolved from several sources, in this order of precedence:
 | `EXTRA_ARGS`    | Optional raw installer args (whitespace-separated)                             |
 | `LOG_PATH`      | Optional custom log file path                                                  |
 
-Copy `.env.example` to `.env` and adjust as needed.
+Copy `.env.example` to `.env` and adjust as needed. Only the first `.env` found (`../.env`, `.env`, then next to the exe) is read, and real environment variables win over it. `.env.example` also lists the sites-generator variables (`DATTO_API_KEY`, `DATTO_API_SECRET`, `SITES_OUT`; see [Generating the site list](#generating-the-site-list)).
 
 ### JSON config
 
@@ -117,7 +120,7 @@ On startup, and again when you press **Install Agent**, the app looks for an ins
 - Two buttons in the header control the effects. Each cycles through three states when clicked, and your choice is remembered between launches. Hover a button to see its current state.
   - **Cursor effects** (cursor arrow icon): *Full* (the themed cursor plus the reticle), *Cursor Only* (muted purple button; the themed cursor without the reticle), or *Off* (the normal Windows cursor).
   - **Fireworks show** (burst icon): *Full* (everything), *Lite* (the default; no bottom fountains or side tubes, and fewer fireworks), or *Text + Smiley Only* (just the banner and the final smiley).
-- The fireworks show plays when an install finishes. Press `Esc` to cancel it. It is skipped if Windows is set to reduce motion.
+- The fireworks show plays when an install finishes successfully. Press `Esc` to cancel it. It is skipped if Windows is set to reduce motion.
 - Three badges at the bottom right of the footer show CPU (green), RAM (cyan) and GPU (magenta) usage as `this app | whole machine`. The app's figure includes its WebView2 subprocesses. Hover a badge for its label.
 - The author credit at the bottom left of the footer opens the project's GitHub page in your default browser.
 
@@ -207,16 +210,18 @@ Default log path: `C:\ProgramData\datt-oh\logs\installer.log`
 
 ### Silent-mode exit codes
 
-| Code | Meaning                                            |
-| ---: | -------------------------------------------------- |
-|  `0` | Success                                            |
-|  `2` | Config path missing, or config load failed         |
-|  `3` | Config invalid                                     |
-|  `5` | File-system error                                  |
-|  `6` | Missing required input (site, URL, or save path)   |
-|  `7` | Invalid site, or empty site UID                    |
-|  `8` | Download/network failure                           |
-|  `9` | Installer failed (or its non-success exit code)    |
+|  Code  | Meaning                                                                                            |
+| -----: | -------------------------------------------------------------------------------------------------- |
+|   `0`  | Success                                                                                            |
+|   `2`  | Config path missing, or config load failed                                                         |
+|   `3`  | Config invalid                                                                                     |
+|   `5`  | File-system error                                                                                  |
+|   `6`  | Missing required input (site, platform, or save path)                                              |
+|   `7`  | Invalid site, or empty site UID                                                                    |
+|   `8`  | Download/network failure                                                                           |
+|   `9`  | Installer could not launch, SHA-256 mismatch, or the installer exited non-zero with no usable code |
+|   `1`  | Unexpected/unknown error                                                                           |
+|  other | The installer's own positive exit code, when it is not a success code                              |
 
 ## Architecture
 
@@ -243,10 +248,11 @@ The **Rust backend is authoritative** for config loading, filesystem access, dow
 
 ### Frontend (`src/`)
 
-- `App.tsx`, `main.tsx` — entry point and provider wiring
+- `App.tsx`, `main.tsx` — entry point and provider wiring (`vite-env.d.ts` only pulls in Vite's client types)
 - `components/` — `AppShell`, `Header`, `SiteSelect`, `InstallerStatus`, `InstallButton`, `LogPanel`, `ErrorPanel`, `CopyButton`, `CleanupButton`, `ConfirmDialog`, `CursorFx`, `FireworksShow`, `EffectsToggle`, `FireworksToggle`, `TooltipLayer`, `ResourceBadges`
-- `lib/` — `types`, `tauri` (command wrappers), `format` (byte/percent formatting), `config`, `validation`, `installerArgs`, `errors`
+- `lib/` — `types`, `tauri` (command wrappers), `format` (byte/percent formatting), `badgeColor`, `validation`, `errors`
 - `state/installerStore` — React context + state machine
+- `index.html` — entry page with an inline dark first-paint style and spinner (no white flash on launch)
 - `styles.css` — warpburple theme (Tailwind v4 + daisyUI v5); fonts: M PLUS 2 (sans) and M PLUS 1 Code (mono) via Fontsource, bundled offline
 
 ### Backend (`src-tauri/src/`)

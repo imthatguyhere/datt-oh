@@ -21,7 +21,7 @@ A Windows desktop app (Tauri v2 + React/TypeScript/Vite + Tailwind v4/daisyUI v5
 2. Load the JSON config (local path or URL); validate sites (unique ids, safe `siteUid`).
 3. Resolve the site (`/site`, config default in silent mode; dropdown in UI mode).
 4. Build the download URL from the template, platform, and site UID.
-5. Download the installer, run it, map the result to an exit code, and log.
+5. Download the installer, verify it (SHA-256 against the optional configured hash, Authenticode signature), run it, map the result to an exit code, and log. In UI mode the user confirms before the download and again before the run.
 
 ## Open items to verify against a real Datto RMM account
 
