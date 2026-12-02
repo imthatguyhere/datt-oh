@@ -1,7 +1,7 @@
 import type { AppConfig, SiteConfig } from "./types";
 
 /**
- * Case-insensitive site lookup by id.
+ * Case-insensitive site lookup by id. Currently not called by the UI (the backend resolves sites).
  *
  * @param config - The loaded config.
  * @param siteId - The id to find.
@@ -16,7 +16,8 @@ export function findSite(
 }
 
 /**
- * Validates the config structure (non-empty sites, unique ids, required fields).
+ * Validates the config structure (non-empty sites, unique ids, required fields). Currently not
+ * called by the UI; the Rust backend validates the config on load.
  *
  * @param config - The loaded config.
  * @returns Human-readable validation errors; empty when valid.

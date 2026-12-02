@@ -44,7 +44,7 @@
   --noise: 0;
 }
 
-/* The background lives on <html> and is pinned to the viewport, so it always matches the
+/*=-- The background lives on <html> and is pinned to the viewport, so it always matches the
    window height as the native window is resized to fit the content. */
 html {
   height: 100%;
@@ -68,7 +68,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Glassy panel with subtle neon glow */
+/*=-- Glassy panel with subtle neon glow */
 .glow-panel {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(124, 58, 237, 0.25);
@@ -93,7 +93,7 @@ body {
   background: rgba(124, 58, 237, 0.6);
 }
 
-/* ===== Glow style (shared) =====
+/*=-- ===== Glow style (shared) =====
    A filled, glowing look with a lighter border and the label/icon "punched out" in the page background
    colour. It is driven by a tone class and the element's state, so one set of rules serves every button
    and badge that uses it:
@@ -144,7 +144,7 @@ body {
   background-color: var(--color-base-300);
   color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
 }
-/* Muted, greyed-out variant of a tone (the effects toggle's middle "cursor only" state): a washed,
+/*=-- Muted, greyed-out variant of a tone (the effects toggle's middle "cursor only" state): a washed,
    low-chroma fill with a weaker glow. Pair it with a tone class. */
 .fx-glow.fx-dim {
   --fx: oklch(56% 0.09 293);
@@ -199,7 +199,7 @@ body {
   }
 }
 
-/* Quick flash of the cursor frame, restarted by CursorFx on each character typed into the dropdown. */
+/*=-- Quick flash of the cursor frame, restarted by CursorFx on each character typed into the dropdown. */
 @keyframes fx-blink {
   0% {
     filter: brightness(1.25) drop-shadow(0 0 5px oklch(70% 0.27 330 / 0.7));
@@ -212,7 +212,7 @@ body {
   animation: fx-blink 280ms ease-out;
 }
 
-/* Glitching neon banner shown by FireworksShow. The 9 s life fits inside the ~18 s show; ::before and ::after
+/*=-- Glitching neon banner shown by FireworksShow. The 9 s life fits inside the ~18 s show; ::before and ::after
    are RGB-split copies of the text (via data-text) that jitter through clipped slices. */
 .fx-banner {
   position: relative;
@@ -316,7 +316,7 @@ body {
   }
 }
 
-/* ===== Themed cursor (active while the cursor effects are on: AppShell adds .fx-cursor to <html>) =====
+/*=-- ===== Themed cursor (active while the cursor effects are on: AppShell adds .fx-cursor to <html>) =====
    Generated SVG cursors; the browser's normal cursor logic still picks which one shows, so behaviour
    matches the native cursor: arrow, hand on clickable things, I-beam on text and fields, and a
    not-allowed sign on disabled controls. Order matters: later rules of equal specificity win. */
@@ -331,18 +331,18 @@ html.fx-cursor,
 html.fx-cursor * {
   cursor: var(--cur-arrow) !important;
 }
-/* Static text shows the I-beam, like the native cursor over selectable text. */
+/*=-- Static text shows the I-beam, like the native cursor over selectable text. */
 html.fx-cursor :is(p, h1, h2, h3, h4, h5, h6, span, code, label, dd, dt, li, pre, small, strong, em) {
   cursor: var(--cur-text) !important;
 }
-/* Non-selectable text and window-drag regions keep the arrow. */
+/*=-- Non-selectable text and window-drag regions keep the arrow. */
 html.fx-cursor :is(.select-none, .select-none *, [data-tauri-drag-region]) {
   cursor: var(--cur-arrow) !important;
 }
 html.fx-cursor :is(button, a[href], summary, select, label[for], [role="button"], [role="option"], [role="combobox"], .cursor-pointer) {
   cursor: var(--cur-hand) !important;
 }
-/* Anything inside a clickable element follows it. */
+/*=-- Anything inside a clickable element follows it. */
 html.fx-cursor :is(button, a[href], summary, select, label[for], [role="button"], [role="option"], [role="combobox"], .cursor-pointer) * {
   cursor: inherit !important;
 }
@@ -352,7 +352,7 @@ html.fx-cursor :is(input:not([type="checkbox"]):not([type="radio"]):not([type="b
 html.fx-cursor :is(:disabled, [aria-disabled="true"], .cursor-not-allowed) {
   cursor: var(--cur-no) !important;
 }
-/* While the window is being dragged (CursorFx sets .fx-dragging on a press on a drag region) everything shows the fist. */
+/*=-- While the window is being dragged (CursorFx sets .fx-dragging on a press on a drag region) everything shows the fist. */
 :root.fx-cursor.fx-dragging,
 :root.fx-cursor.fx-dragging * {
   cursor: var(--cur-fist) !important;

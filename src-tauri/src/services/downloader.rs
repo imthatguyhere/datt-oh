@@ -9,7 +9,9 @@ use crate::models::installer::DownloadResult;
 
 /// Streams `url` to `save_path`, creating parent directories and rejecting empty (0-byte) downloads.
 ///
-/// Returns the destination, size, and duration.
+/// Returns the destination, size, and duration. Errors: `FileSystem` if the directory or file cannot
+/// be created or written, `DownloadFailed` on a request/body error, a non-success HTTP status, or
+/// an empty body. A partially written file is left on disk on failure.
 pub async fn download_installer(url: &str, save_path: &str) -> Result<DownloadResult, AppError> {
     let start = Instant::now();
 

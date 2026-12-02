@@ -30,6 +30,7 @@ pub struct ResourceUsage {
 /// Holds the long-lived samplers. CPU percentages are computed between two refreshes, so the same
 /// instance must be reused from one sample to the next.
 pub struct ResourceMonitor {
+    /// Sampler state; locked for the duration of each sample.
     inner: Mutex<Inner>,
 }
 
@@ -43,6 +44,7 @@ struct Inner {
     gpu: Option<gpu::GpuCounter>,
 }
 
+/// Construction and sampling for [`ResourceMonitor`].
 impl ResourceMonitor {
     /// Creates the monitor and takes a first reading, so the first real sample has a baseline.
     pub fn new() -> Self {
@@ -163,20 +165,23 @@ mod gpu {
 
     /// An open PDH query with a wildcard `GPU Engine(*)\Utilization Percentage` counter.
     pub struct GpuCounter {
+        /// PDH query handle, closed on drop.
         query: PDH_HQUERY,
+        /// Handle of the wildcard GPU Engine counter added to `query`.
         counter: PDH_HCOUNTER,
     }
 
-    // SAFETY: PDH handles are process-wide tokens, not tied to the creating thread. The owning
-    // `ResourceMonitor` only touches them while holding its mutex, so use is never concurrent.
+    //=-- SAFETY: PDH handles are process-wide tokens, not tied to the creating thread. The owning
+    //=-- `ResourceMonitor` only touches them while holding its mutex, so use is never concurrent.
     unsafe impl Send for GpuCounter {}
 
+    /// Opening and sampling the GPU counter.
     impl GpuCounter {
         /// Opens the counter and takes a priming reading. `None` if the counter does not exist.
         pub fn open() -> Option<Self> {
             let mut query = PDH_HQUERY::default();
             let mut counter = PDH_HCOUNTER::default();
-            // SAFETY: plain PDH calls with valid out-pointers to locals; handles are closed in Drop.
+            //=-- SAFETY: plain PDH calls with valid out-pointers to locals; handles are closed in Drop.
             unsafe {
                 if PdhOpenQueryW(windows::core::PCWSTR::null(), 0, &mut query) != 0 {
                     return None;
@@ -205,8 +210,8 @@ mod gpu {
             let mut total: HashMap<String, f64> = HashMap::new();
             let mut app: HashMap<String, f64> = HashMap::new();
 
-            // SAFETY: the buffer is sized by PDH itself (first call reports the size, second fills
-            // it) and 8-byte aligned; items are only read within `count` entries of that buffer.
+            //=-- SAFETY: the buffer is sized by PDH itself (first call reports the size, second fills
+            //=-- it) and 8-byte aligned; items are only read within `count` entries of that buffer.
             unsafe {
                 if PdhCollectQueryData(self.query) != 0 {
                     return None;
@@ -256,6 +261,7 @@ mod gpu {
                 }
             }
 
+            //=-- Highest per-engine total in the map, clamped to 0-100.
             let busiest = |m: &HashMap<String, f64>| -> f32 {
                 m.values().cloned().fold(0.0_f64, f64::max).clamp(0.0, 100.0) as f32
             };
@@ -263,9 +269,11 @@ mod gpu {
         }
     }
 
+    /// Closes the PDH query (which also releases its counter) when the counter is dropped.
     impl Drop for GpuCounter {
+        /// Closes the PDH query handle exactly once.
         fn drop(&mut self) {
-            // SAFETY: `query` was opened by PdhOpenQueryW and is closed exactly once here.
+            //=-- SAFETY: `query` was opened by PdhOpenQueryW and is closed exactly once here.
             unsafe {
                 PdhCloseQuery(self.query);
             }

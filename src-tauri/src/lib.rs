@@ -78,7 +78,7 @@ pub fn run() {
 
 /// Runs the silent install flow synchronously by spinning up a tokio runtime.
 ///
-/// Returns the process exit code.
+/// Returns the process exit code. Panics if the runtime cannot be built.
 fn run_silent(startup: StartupArgs, config_source: Option<String>, log_path: String) -> i32 {
     let rt = tokio::runtime::Runtime::new().expect("failed to build tokio runtime");
     rt.block_on(run_silent_async(startup, config_source, log_path))

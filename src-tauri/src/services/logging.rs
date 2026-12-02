@@ -44,7 +44,7 @@ pub fn write_log(log_path: &str, level: &str, message: &str) {
     }
 }
 
-/// Joins arguments for logging, masking values whose key looks sensitive.
+/// Joins arguments with spaces for logging, masking values whose key looks sensitive (see `redact_arg`).
 pub fn redact_args(args: &[String]) -> String {
     args.iter()
         .map(|a| redact_arg(a))

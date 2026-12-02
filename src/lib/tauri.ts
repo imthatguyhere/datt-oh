@@ -50,7 +50,8 @@ export async function fitWindowHeight(height: number): Promise<void> {
 }
 
 /**
- * Closes the window (custom window control). Ignored outside Tauri.
+ * Closes the window (custom window control). Goes through the close-request handler registered
+ * with {@link onCloseRequested}. Ignored outside Tauri.
  */
 export async function closeWindow(): Promise<void> {
   try {
@@ -62,8 +63,8 @@ export async function closeWindow(): Promise<void> {
 
 /**
  * Registers a handler that runs whenever the window is asked to close (the close button, Alt+F4,
- * the taskbar). The window stays open until the returned promise settles, then closes unless
- * `preventClose` was called. Ignored outside Tauri.
+ * the taskbar). The window stays open until the handler's promise settles, then closes unless
+ * `preventClose` was called. Ignored outside Tauri (a no-op unsubscribe is returned).
  *
  * @param handler - Async handler; call `preventClose` to keep the window open.
  * @returns An unsubscribe function.
@@ -309,7 +310,9 @@ export function buildInstallPlan(request: InstallRequest): Promise<InstallPlan> 
 }
 
 /**
- * High-level install: plan, download, and run in one backend call.
+ * High-level install: plan, download, verify (a configured-hash mismatch aborts), and run in one
+ * backend call. The UI does not use it (the store drives the steps itself so it can show
+ * confirmations); it mirrors the backend `install_agent` command.
  *
  * @param request - The selected site.
  * @returns The installer result.

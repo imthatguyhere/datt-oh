@@ -59,9 +59,13 @@ export interface SiteConfig {
  * The full JSON config.
  */
 export interface AppConfig {
+  /** Branding. */
   app?: AppSection;
+  /** Installer settings. */
   installer: InstallerSection;
+  /** Defaults such as the pre-selected site. */
   defaults?: DefaultsSection;
+  /** The selectable customer sites. */
   sites: SiteConfig[];
 }
 
@@ -69,20 +73,31 @@ export interface AppConfig {
  * Resolved startup values (CLI / env / .env) reported by the backend.
  */
 export interface StartupContext {
+  /** Resolved run mode (`ui` or `silent`). */
   mode: string;
+  /** Whether silent mode was requested via `/silent` or `SILENT`. */
   silentUsed: boolean;
+  /** Config path or URL (override, else the first default `config.json` found); `null` if none. */
   configSource: string | null;
+  /** `/installerUrl` override, if any. */
   installerUrl: string | null;
+  /** `/savePath` override, if any. */
   savePath: string | null;
+  /** `/site` override, if any. */
   siteId: string | null;
+  /** `/siteUid` override, if any. */
   siteUid: string | null;
+  /** `/platform` override, if any. */
   platform: string | null;
+  /** Raw extra installer arguments from `/extraArgs`. */
   extraArgs: string[];
+  /** Log file path in use. */
   logPath: string;
 }
 
 /**
- * Request to build an install plan for a site.
+ * Request to build an install plan for a site. Not used by the frontend (`buildInstallPlan` takes
+ * an {@link InstallRequest}, which has the same shape).
  */
 export interface InstallPlanRequest {
   siteId: string;
@@ -99,10 +114,15 @@ export interface InstallRequest {
  * A validated install plan: where to download from, where to save, and the installer args.
  */
 export interface InstallPlan {
+  /** Run mode the plan was built for. */
   mode: string;
+  /** The resolved site. */
   selectedSite: SiteConfig;
+  /** Final download URL (template expanded, or the `/installerUrl` override). */
   installerUrl: string;
+  /** Where the installer is saved. */
   savePath: string;
+  /** Raw extra arguments to pass to the installer (deduplicated); the site is not passed as an argument. */
   installerArgs: string[];
 }
 
@@ -110,9 +130,13 @@ export interface InstallPlan {
  * Outcome of an installer download.
  */
 export interface DownloadResult {
+  /** Where the file was written. */
   destinationPath: string;
+  /** Size in bytes. */
   fileSize: number;
+  /** Download time in milliseconds. */
   durationMs: number;
+  /** Whether the download completed. */
   success: boolean;
 }
 
@@ -120,12 +144,15 @@ export interface DownloadResult {
  * Outcome of verifying a downloaded installer.
  */
 export interface VerifyResult {
+  /** Size in bytes. */
   fileSize: number;
+  /** SHA-256 of the file (hex). */
   sha256: string;
   /** Whether the hash equals `installer.sha256`; `null` when none is configured. */
   sha256Matches: boolean | null;
   /** Authenticode status (`Valid`, `NotSigned`, ...) or `NotChecked`. */
   signatureStatus: string;
+  /** Signer of the Authenticode signature, when signed. */
   signer: string | null;
   /** `false` only when the file is unusable or a configured hash does not match. */
   passed: boolean;
@@ -135,25 +162,39 @@ export interface VerifyResult {
  * Outcome of running the installer.
  */
 export interface InstallResult {
+  /** Whether the exit code is one of the configured success codes. */
   success: boolean;
+  /** Process exit code, or `null` if it ended without one. */
   exitCode: number | null;
+  /** Captured standard output. */
   stdout: string;
+  /** Captured standard error. */
   stderr: string;
+  /** Run time in milliseconds. */
   durationMs: number;
+  /** Whether the exit code is 3010 (reboot needed). */
   rebootRequired: boolean;
 }
 
 /**
  * One CPU/RAM/GPU usage sample. "App" covers the main process and every process it started (for
  * example WebView2); "total" is the whole machine. Percentages are of the whole machine (0-100),
- * memory is in bytes (`ramCapacity` is the installed RAM), and the GPU values are `null` when GPU counters are unavailable.
+ * memory is in bytes (`ramCapacity` is the installed RAM), and the GPU values are `null` when GPU
+ * counters are unavailable.
  */
 export interface ResourceUsage {
+  /** CPU share used by this app (%). */
   cpuApp: number;
+  /** CPU share used by the whole machine (%). */
   cpuTotal: number;
+  /** Working-set bytes used by this app. */
   ramApp: number;
+  /** Bytes of RAM in use machine-wide. */
   ramTotal: number;
+  /** Installed RAM in bytes. */
   ramCapacity: number;
+  /** Busiest GPU engine load for this app (%), or `null`. */
   gpuApp: number | null;
+  /** Busiest GPU engine load machine-wide (%), or `null`. */
   gpuTotal: number | null;
 }

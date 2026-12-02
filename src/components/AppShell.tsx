@@ -72,7 +72,9 @@ function readShowPref(): ShowMode {
  * Top-level layout: header, site/status column, log panel, action row, and footer.
  *
  * Also owns the native-window behaviour: it grows the window if the content outgrows it (never shrinks),
- * blocks drag-to-unmaximize while maximized, and handles the F11 / Esc shortcuts.
+ * blocks drag-to-unmaximize while maximized, and handles the F11 / Esc shortcuts. It also mounts the
+ * overlays (confirm dialog, tooltips, fireworks show, cursor effects, active-window border), persists the
+ * cursor-effects and fireworks modes, and holds the loading screen up for at least {@link MIN_SPLASH_MS}.
  *
  * The Site + Status column sets the row height; the log panel is absolutely positioned
  * in its cell (large screens) so it stretches to exactly that height.
@@ -248,7 +250,8 @@ export default function AppShell() {
   //=-- Keyboard shortcuts: F11 toggles maximize; Esc restores, but only while maximized.
   useEffect(() => {
     /**
-     * F11 toggles maximize; Esc restores a maximized window (ignored inside the site dropdown).
+     * F11 toggles maximize; Esc restores a maximized window. Repeats and events already consumed
+     * (`defaultPrevented`, e.g. Esc closing the site dropdown, a dialog, or the fireworks show) are ignored.
      *
      * @param e - The keyboard event.
      */

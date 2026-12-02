@@ -52,7 +52,8 @@ pub struct InstallerSection {
     #[serde(rename = "successExitCodes")]
     pub success_exit_codes: Option<Vec<i32>>,
 
-    /// Intended expected SHA-256 of the installer. Parsed but not currently verified.
+    /// Optional expected SHA-256 of the installer (hex, case-insensitive). When set, the downloaded
+    /// file's hash must match it or the install is refused.
     pub sha256: Option<String>,
 }
 
@@ -104,7 +105,9 @@ impl AppMode {
     }
 }
 
+/// Displays the lowercase mode name (same as [`AppMode::as_str`]).
 impl std::fmt::Display for AppMode {
+    /// Writes [`AppMode::as_str`] to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
     }

@@ -13,8 +13,8 @@ const MODE_TEXT: Record<FxMode, { tip: string; label: string }> = {
 
 /**
  * Header button that cycles the cursor effects: full, cursor only, then off. Full is the glowing
- * purple button with a cursor arrow icon; cursor only is
- * the same button in a muted, greyed purple; off is flat grey with a diagonal slice through the icon.
+ * purple button with a cursor arrow icon; cursor only is the same button in a muted, greyed purple
+ * (`fx-dim`); off is flat grey with a diagonal slice through the icon.
  *
  * @param props.mode - The current mode.
  * @param props.onCycle - Called when the button is clicked (the parent advances the mode).

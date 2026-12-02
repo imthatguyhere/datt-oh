@@ -17,11 +17,11 @@ const MIN_PARTICLES = 1800;
 const BURST_TYPES = 9;
 /** Rocket gravity (px/s², before scaling). Rockets are aimed so they peak at their burst height. */
 const ROCKET_GRAVITY = 420;
-/** Second the steady launches stop and the finale barrage starts. */
 /** Fraction of the regular fireworks kept in the lite mode. */
 const LITE_KEEP = 0.35;
 /** In the text-and-smiley-only mode, the second the smiley rocket launches. */
 const OFF_SMILEY_S = 0.8;
+/** Second the steady launches stop and the finale barrage starts. */
 const FINALE_START_S = 5.2;
 /** Second the finale barrage stops launching. */
 const FINALE_END_S = 7.6;
@@ -89,22 +89,30 @@ const DIM_ALPHA = 0.5;
 const SPRITE_PX = 64;
 /** A full turn, in radians. */
 const TAU = Math.PI * 2;
-/** Solid colours for square (glitch) particles and their RGB-split ghosts. */
+/** Solid colours for square (glitch) particles, one per {@link SPRITE_DEFS} entry. */
 const SOLID = SPRITE_DEFS.map((d) => `hsl(${d.h} 100% ${65 * d.l}%)`);
+/** Solid colours for the smiley's surface point cloud, one per {@link SURFACE_HUES} entry. */
 const SURFACE_SOLID = SURFACE_HUES.map((h) => `hsl(${h} 100% 62%)`);
+/** Cyan ghost drawn offset to one side of a glitch square (RGB split). */
 const SPLIT_CYAN = "hsl(185 100% 60%)";
+/** Magenta ghost drawn offset to the other side of a glitch square (RGB split). */
 const SPLIT_MAGENTA = "hsl(320 100% 60%)";
 
 /**
  * One glowing spark or glitch square.
  */
 interface Particle {
+  /** Position (px). */
   x: number;
   y: number;
+  /** Velocity (px/s). */
   vx: number;
   vy: number;
+  /** Seconds lived so far. */
   age: number;
+  /** Lifetime (s); it is removed when `age` reaches it. */
   life: number;
+  /** Draw size (px). */
   size: number;
   /** Index into {@link HUES}. */
   hue: number;
@@ -114,11 +122,13 @@ interface Particle {
   grav: number;
   /** Draw as a hard square with an RGB split instead of a soft glow. */
   square: boolean;
+  /** Flicker its brightness while alive. */
   twinkle: boolean;
   /** Burst into a few tiny sparks when it dies (the "crackle" effect). */
   pop: boolean;
   /** Shed short-lived glowing sparks while alive (the "willow" effect). */
   trail: boolean;
+  /** Random phase offset for twinkle. */
   seed: number;
 }
 
@@ -126,22 +136,31 @@ interface Particle {
  * A rocket climbing to its burst point.
  */
 interface Rocket {
+  /** Position (px). */
   x: number;
   y: number;
+  /** Velocity (px/s); it bursts when `vy` rises past about -20 (near the apex). */
   vx: number;
   vy: number;
+  /** Burst shape (`0..BURST_TYPES-1`) or {@link SMILEY_TYPE}. */
   type: number;
+  /** Primary hue index (also the trail colour). */
   hueA: number;
+  /** Secondary hue index. */
   hueB: number;
 }
 
 /** An expanding ring left by a burst. */
 interface Shock {
+  /** Centre (px). */
   x: number;
   y: number;
+  /** Seconds lived and total lifetime. */
   age: number;
   life: number;
+  /** Final radius (px). */
   max: number;
+  /** Hue in degrees. */
   hue: number;
 }
 
@@ -170,10 +189,14 @@ interface Dot {
 
 /** A brief radial light flash left by a burst. */
 interface Flash {
+  /** Centre (px). */
   x: number;
   y: number;
+  /** Current opacity; it fades by 4 per second and the flash is dropped at zero. */
   a: number;
+  /** Radius (px). */
   r: number;
+  /** Hue in degrees. */
   hue: number;
 }
 
@@ -195,12 +218,18 @@ interface BgPixel {
 
 /** One sweeping laser beam: origin as a fraction of the window, resting angle, and sweep. */
 interface Laser {
+  /** Origin as a fraction of window width and height. */
   ox: number;
   oy: number;
+  /** Resting angle (radians). */
   base: number;
+  /** Sweep amplitude (radians). */
   amp: number;
+  /** Sweep speed (rad/s). */
   speed: number;
+  /** Sweep phase offset. */
   phase: number;
+  /** Hue in degrees. */
   hue: number;
 }
 
@@ -257,6 +286,7 @@ const LASERS: Laser[] = [
 
 /** Everything the animation loop simulates and draws. */
 interface Scene {
+  /** Window size (px). */
   w: number;
   h: number;
   /** Size factor so a small window gets proportionally smaller bursts. */
@@ -267,11 +297,17 @@ interface Scene {
   dots: Dot[];
   /** Centre and radius of the smiley's face. */
   face: { cx: number; cy: number; r: number };
+  /** Drifting background pixels. */
   bg: BgPixel[];
+  /** Falling data streams. */
   streams: Stream[];
+  /** Live sparks. */
   particles: Particle[];
+  /** Rockets still climbing. */
   rockets: Rocket[];
+  /** Active shockwave rings. */
   shocks: Shock[];
+  /** Active light flashes. */
   flashes: Flash[];
 }
 
@@ -321,7 +357,7 @@ function makeSprite(hue: number, light = 1): HTMLCanvasElement {
 }
 
 /**
- * Adds one particle (ignored once {@link MAX_PARTICLES} is reached).
+ * Adds one particle (ignored once the scene's adaptive `cap` is reached).
  *
  * @param scene - The scene to add to.
  * @param x - Start x.

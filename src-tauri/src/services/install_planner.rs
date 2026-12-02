@@ -27,6 +27,13 @@ pub struct InstallPlanInput<'a> {
 }
 
 /// Builds the download URL, save path, and installer arguments for the chosen site.
+///
+/// The site is matched case-insensitively. The site UID (override or config, trimmed) must be
+/// URL-safe. A URL override skips the template; otherwise the platform (override, then
+/// `installer.platform`) is required and validated and the template is expanded. The save path is
+/// the override or `installer.defaultSavePath`. `installer_args` is `extra_args` with duplicates
+/// removed. Errors: `InvalidSite`, `InvalidSiteUid`, `PlatformMissing`, `ConfigInvalid` (bad
+/// platform), `SavePathMissing`.
 pub fn build_install_plan(
     config: &AppConfig,
     input: &InstallPlanInput<'_>,
@@ -119,7 +126,7 @@ pub fn is_valid_site_uid(uid: &str) -> bool {
     !uid.is_empty() && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// Platform is a DNS label such as `concord` or `zinfandel`.
+/// Platform is a DNS label such as `concord` or `zinfandel`: non-empty, letters, digits and `-` only.
 pub fn is_valid_platform(platform: &str) -> bool {
     !platform.is_empty()
         && platform

@@ -104,7 +104,8 @@ pub enum AppError {
 
 /// Helpers for [`AppError`].
 impl AppError {
-    /// Returns the category this error belongs to.
+    /// Returns the category this error belongs to (`PlatformMissing` and `SavePathMissing` map to
+    /// `Argument`).
     pub fn category(&self) -> ErrorCategory {
         match self {
             AppError::ConfigPathMissing
@@ -142,6 +143,7 @@ impl AppError {
 
 /// Serializes to `{ category, detail }`, which the frontend turns into a readable message.
 impl Serialize for AppError {
+    /// Serializes as a two-field struct: `category` (lowercase name) and `detail` (the `Display` text).
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,

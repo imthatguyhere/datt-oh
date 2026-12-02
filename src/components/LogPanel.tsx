@@ -13,7 +13,8 @@ const levelClass: Record<string, string> = {
 
 /**
  * Scrollable, auto-following log of install progress. Its height is set by its parent
- * (it fills the cell it is placed in).
+ * (it fills the cell it is placed in). A copy button in the bottom-right corner copies every entry as
+ * `[time] message` lines.
  *
  * @returns The log panel.
  */

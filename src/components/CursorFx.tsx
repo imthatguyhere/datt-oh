@@ -5,7 +5,7 @@ import { isLeftMouseDown } from "../lib/tauri";
 const FREE_SIZE = 30;
 /** Horizontal gap (px) between a hovered element and the frame that wraps it. Wider than the
  * vertical gap because text and labels have almost no side slack, so the frame would sit on them. */
-const PAD_X = 4
+const PAD_X = 4;
 /** Vertical gap (px) between a hovered element and the frame that wraps it. */
 const PAD_Y = 4;
 /** Elements the reticle morphs around when hovered. Add `data-fx` to opt any other element in. */
@@ -43,10 +43,15 @@ const STREAK_BASE_PX = 26;
  * Position, size and corner radius of the reticle, in viewport pixels.
  */
 interface Box {
+  /** Left edge. */
   x: number;
+  /** Top edge. */
   y: number;
+  /** Width. */
   w: number;
+  /** Height. */
   h: number;
+  /** Corner radius. */
   r: number;
 }
 
@@ -55,18 +60,29 @@ interface Box {
  * movement never triggers a React render.
  */
 interface FxState {
+  /** Last pointer x (viewport px). */
   px: number;
+  /** Last pointer y (viewport px). */
   py: number;
+  /** Whether a pointer position has been seen yet. */
   hasPointer: boolean;
+  /** Whether the pointer is inside the window (cleared on `mouseleave`). */
   inside: boolean;
+  /** The element currently framed, or `null` for the free reticle. */
   target: HTMLElement | null;
   /** Set when the target is hovered text: the range over its own text nodes, used for a tight frame. */
   range: Range | null;
+  /** Corner radius (px) of the framed element, before padding. */
   targetRadius: number;
+  /** Whether the reticle is currently shown (and the animation loop running). */
   visible: boolean;
+  /** When true the next frame jumps to the goal instead of easing (first frame after (re)appearing). */
   snap: boolean;
+  /** Pending `requestAnimationFrame` id, or 0 when the loop is stopped. */
   raf: number;
+  /** Timestamp of the previous frame, or 0 when there is none. */
   last: number;
+  /** The reticle's current (eased) box. */
   cur: Box;
   /** Positions of the afterimages, in the same order as {@link GHOSTS}. */
   ghosts: Box[];
@@ -213,7 +229,7 @@ export default function CursorFx({
         prev = gb;
       });
 
-      //=-- Streak: a thin line from the real pointer to the reticle's centre, shown only while the
+      //=-- Streak: a tapered cone from the real pointer to the reticle's centre, shown only while the
       //=-- reticle is not around the pointer (it is lagging, or has snapped onto a target away from it).
       const streak = streakRef.current;
       if (streak) {
@@ -253,6 +269,9 @@ export default function CursorFx({
     //=-- swallows the mouseup and the pointer may then stay still, so no DOM event would end the press.
     let pollId = 0;
     let pollGen = 0;
+    /**
+     * Stops the button-state polling and invalidates any poll answer still in flight.
+     */
     const stopPoll = () => {
       pollGen += 1;
       if (pollId) window.clearInterval(pollId);
@@ -429,15 +448,26 @@ export default function CursorFx({
       if (reticle) pickTarget(e.target as Element | null);
       sync();
     };
+    /**
+     * The mouse left the window: hide the reticle.
+     */
     const onLeave = () => {
       s.inside = false;
       sync();
     };
-    //=-- Content can scroll under a still pointer, so re-pick what is under it.
+    /**
+     * Content can scroll under a still pointer, so re-pick what is under it (reticle mode only).
+     */
     const onScroll = () => {
       if (!reticle || !s.hasPointer) return;
       pickTarget(document.elementFromPoint(s.px, s.py));
     };
+    /**
+     * Left press: show the pressed look, switch to the grabbing fist when it lands directly on a
+     * drag region (and the window can be dragged), and start polling the OS button state.
+     *
+     * @param e - The mouse event.
+     */
     const onDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
       el.dataset.pressed = "true";
@@ -447,6 +477,9 @@ export default function CursorFx({
       }
       startPoll();
     };
+    /**
+     * Mouse released: end the press.
+     */
     const onUp = () => release();
 
     const root = document.documentElement;

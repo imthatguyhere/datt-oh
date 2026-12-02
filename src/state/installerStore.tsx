@@ -41,9 +41,13 @@ export type LogLevel = "info" | "error" | "success";
  * One line in the on-screen log.
  */
 export interface LogEntry {
+  /** Unique, increasing id (React key). */
   id: number;
+  /** Local time the entry was added (`toLocaleTimeString`). */
   time: string;
+  /** Severity. */
   level: LogLevel;
+  /** Text shown. */
   message: string;
 }
 
@@ -51,13 +55,17 @@ export interface LogEntry {
  * A yes/no question shown in a modal dialog.
  */
 export interface ConfirmRequest {
+  /** Dialog heading. */
   title: string;
+  /** Body text. */
   message: string;
   /** Label/value rows shown under the message. */
   details?: { label: string; value: string }[];
   /** Highlighted warnings (e.g. an unsigned installer), shown above the details. */
   warnings?: string[];
+  /** Label of the confirm (yes) button. */
   confirmLabel: string;
+  /** Label of the cancel (no) button; ignored for a `notice`. */
   cancelLabel: string;
   /** Styles the confirm button as destructive (red). */
   danger?: boolean;
@@ -67,6 +75,7 @@ export interface ConfirmRequest {
   autoAcknowledgeSeconds?: number;
 }
 
+/** Module-level counter that hands out the next {@link LogEntry} id. */
 let nextLogId = 1;
 
 /**
@@ -111,20 +120,35 @@ function verifyDetails(savePath: string, v: VerifyResult): { label: string; valu
  * Everything the installer context exposes to components.
  */
 interface InstallerContextValue {
+  /** Current lifecycle phase. */
   phase: InstallPhase;
+  /** Startup context from the backend; `null` until loaded. */
   startup: StartupContext | null;
+  /** App version from the binary; `null` until loaded. */
   appVersion: string | null;
+  /** The loaded config; `null` until loaded (or if loading failed). */
   config: AppConfig | null;
+  /** Message of the last failure; `null` when none. */
   error: string | null;
+  /** The chosen site, or `null` when none (the placeholder) is chosen. */
   selectedSite: SiteConfig | null;
+  /** The plan built by the current install attempt, if any. */
   plan: InstallPlan | null;
+  /** The result of the last installer run, if any. */
   result: InstallResult | null;
+  /** On-screen log entries, oldest first. */
   logs: LogEntry[];
+  /** The open dialog, or `null`. */
   confirm: ConfirmRequest | null;
+  /** Answers the open dialog. */
   answerConfirm: (yes: boolean) => void;
+  /** Selects a site by id. */
   selectSite: (id: string) => void;
+  /** Runs the full install flow for the selected site. */
   install: () => Promise<void>;
+  /** Returns to `ready`, clearing plan, result and error. */
   reset: () => void;
+  /** Offers to delete the installer file at the save path. */
   cleanup: () => Promise<void>;
 }
 
@@ -135,7 +159,8 @@ const InstallerContext = createContext<InstallerContextValue | null>(null);
 
 /**
  * Owns the install state machine: loads startup context and config, tracks the selected
- * site, runs the install, and collects log entries.
+ * site, runs the install, collects log entries, handles leftover-installer prompts, and offers to
+ * delete the installer when the window is closed.
  *
  * @param props - Provider props.
  * @param props.children - The component tree that may call {@link useInstaller}.
@@ -506,13 +531,15 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
     }
   }, [startup, config, addLog, ask, promptDeleteInstaller]);
 
+  /** The config site matching `selectedSiteId` (exact id), or `null`. */
   const selectedSite = useMemo(
     () => config?.sites.find((loc) => loc.id === selectedSiteId) ?? null,
     [config, selectedSiteId],
   );
 
   /**
-   * Selects a site and clears any previous plan, result and error.
+   * Selects a site and clears any previous plan, result and error. A `failed` phase returns to
+   * `ready`; other phases are kept.
    *
    * @param id - The site id to select.
    */
@@ -525,8 +552,10 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * Runs the install: build the plan, ask to proceed, download, verify, ask again, then run it,
-   * updating the phase and log as each step completes, is declined, or fails.
+   * Runs the install: build the plan, offer any installer already on disk (running it ends the
+   * flow), ask to proceed, download, verify (a configured-hash mismatch fails), ask again, then run
+   * it, updating the phase and log as each step completes, is declined, or fails. Declining
+   * returns to `ready`.
    */
   const install = useCallback(async () => {
     if (!selectedSiteId) {
@@ -545,7 +574,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
       //=-- 1. Build and validate the plan on the backend (before any download).
       const p = await api.buildInstallPlan({
         siteId: selectedSiteId,
-        });
+      });
       setPlan(p);
       addLog("info", `Site UID: ${p.selectedSite.siteUid}`);
       addLog("info", `Installer URL: ${p.installerUrl}`);
@@ -634,6 +663,7 @@ export function InstallerProvider({ children }: { children: ReactNode }) {
     setError(null);
   }, []);
 
+  /** The memoized context value handed to the provider. */
   const value = useMemo<InstallerContextValue>(
     () => ({
       phase,

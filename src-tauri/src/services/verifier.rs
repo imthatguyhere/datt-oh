@@ -8,7 +8,10 @@ use sha2::{Digest, Sha256};
 use crate::models::errors::AppError;
 use crate::models::installer::VerifyResult;
 
-/// Computes the lowercase hex SHA-256 of the file at `path` by streaming it.
+/// Computes the lowercase hex SHA-256 of the file at `path` by streaming it in 64 KiB chunks.
+///
+/// Returns `AppError::FileSystem` if the file cannot be opened or read. Blocking; callers run it
+/// on a blocking thread.
 fn sha256_file(path: &str) -> Result<String, AppError> {
     let mut file = std::fs::File::open(path)
         .map_err(|e| AppError::FileSystem(format!("Could not open '{}': {}", path, e)))?;
@@ -38,6 +41,7 @@ fn sha256_file(path: &str) -> Result<String, AppError> {
 async fn authenticode(path: &str) -> (String, Option<String>) {
     use tokio::process::Command;
 
+    /// PowerShell script printing the signature status, then the signer subject if present.
     const SCRIPT: &str = "$s = Get-AuthenticodeSignature -LiteralPath $env:DATTOH_VERIFY_PATH; \
         $s.Status.ToString(); \
         if ($s.SignerCertificate) { $s.SignerCertificate.Subject }";
@@ -68,8 +72,9 @@ async fn authenticode(_path: &str) -> (String, Option<String>) {
 
 /// Verifies the installer at `save_path`.
 ///
-/// Fails (`passed = false`) only when the file is missing/empty or an `expected_sha256` is given
-/// and does not match. A signature that is not `Valid` is reported in the result for the user to
+/// Returns `Err(AppError::FileSystem)` when the file is missing, empty or unreadable. Otherwise the
+/// result has `passed = false` only when a non-blank `expected_sha256` is given (compared
+/// case-insensitively, trimmed) and does not match. A signature that is not `Valid` is reported in the result for the user to
 /// weigh, not treated as a hard failure.
 pub async fn verify_installer(
     save_path: &str,

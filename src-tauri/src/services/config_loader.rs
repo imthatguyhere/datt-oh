@@ -5,6 +5,9 @@ use crate::models::errors::AppError;
 use crate::services::install_planner::is_valid_site_uid;
 
 /// Loads, parses, and validates the config from a local path or an `http(s)` URL.
+///
+/// `source` is trimmed. Errors: `ConfigLoadFailed` (unreadable file, non-success HTTP status, bad
+/// body), `Network` (request failed), `ConfigInvalid` (bad JSON or failed [`validate_config`]).
 pub async fn load_config(source: &str) -> Result<AppConfig, AppError> {
     let source = source.trim();
 

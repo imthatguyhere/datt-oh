@@ -5,9 +5,13 @@ import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "../lib/tauri"
  * Props for a single traffic-light button.
  */
 interface ControlProps {
+  /** Accessible name, also used as the hover tooltip (`data-tip`). */
   label: string;
+  /** Tailwind background-colour class for the circle. */
   color: string;
+  /** Glyph shown on hover: a string (nudged to centre) or an element such as an SVG. */
   glyph: ReactNode;
+  /** Click handler. */
   onClick: () => void;
 }
 
@@ -62,7 +66,7 @@ function CaretDown() {
 
 /**
  * Custom window controls (the native title bar is disabled). Left to right: maximize/restore
- * (green; hover shows "+" to maximize, "-" to restore), minimize (yellow; hover shows a down
+ * (green; hover shows "+" to maximize, an en dash to restore), minimize (yellow; hover shows a down
  * caret), close (red).
  *
  * @param props.maximized - Whether the window is currently maximized.

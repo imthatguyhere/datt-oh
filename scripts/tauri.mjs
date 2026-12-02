@@ -10,16 +10,27 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** Repo root (the folder above `scripts/`). */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** The Rust/Tauri project folder. */
 const tauriDir = join(root, "src-tauri");
+/** Square logo used for the app icons, the header and the favicon. */
 const logoWebp = join(root, "resources", "logo.webp");
+/** Hand-made Windows icon copied over the generated `icon.ico`. */
 const logoIco = join(root, "resources", "logo.ico");
+/** Where `tauri icon` writes the generated icons. */
 const iconsDir = join(tauriDir, "icons");
+/** Stores the last logo hash (under `target/`, so it is cleared with a full clean). */
 const hashFile = join(tauriDir, "target", ".logo-hash");
+/** Entry script of the locally installed Tauri CLI, run with the current Node. */
 const tauriCli = join(root, "node_modules", "@tauri-apps", "cli", "tauri.js");
+/** Cargo package name of the app crate (cleaned when the icon changes). */
 const crateName = "datt-oh";
+/** Source of truth for the app version. */
 const cargoToml = join(tauriDir, "Cargo.toml");
+/** Receives the synced version. */
 const packageJson = join(root, "package.json");
+/** Receives the synced version (its first two `"version"` entries). */
 const packageLock = join(root, "package-lock.json");
 
 /**
@@ -121,8 +132,10 @@ function syncVersion() {
   writeVersion(packageLock, version, 2);
 }
 
+/** CLI arguments after `node scripts/tauri.mjs`; the first picks the mode. */
 const args = process.argv.slice(2);
 
+//=-- `--prepare-only` (npm run sync) syncs without launching Tauri; `dev`/`build` sync first; anything else passes straight through.
 if (args[0] === "--prepare-only") {
   syncVersion();
   syncIcons();

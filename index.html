@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/webp" href="/resources/logo.webp" />
     <title>datt-oh</title>
-    <!-- First paint: a dark page with a spinner, so there is no white flash while the bundle loads.
+    <!--=-- First paint: a dark page with a spinner, so there is no white flash while the bundle loads.
          Inline on purpose (it must not wait for any stylesheet or script); React replaces the spinner
          when it mounts, and the app's own loading screen takes over from there. Keep the colour in sync
          with "backgroundColor" in src-tauri/tauri.conf.json. -->
@@ -38,7 +38,7 @@
     </style>
   </head>
   <body data-tauri-drag-region>
-    <!-- body/#root are drag regions so extra space still drags the window. <html> is deliberately NOT one: the page scrollbar belongs to <html>, and a mousedown on it would otherwise start a window drag. -->
+    <!--=-- body/#root are drag regions so extra space still drags the window. <html> is deliberately NOT one: the page scrollbar belongs to <html>, and a mousedown on it would otherwise start a window drag. -->
     <div id="root" data-tauri-drag-region>
       <div class="boot"><span class="boot-spinner"></span></div>
     </div>
