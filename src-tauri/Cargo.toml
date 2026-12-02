@@ -1,6 +1,6 @@
 [package]
 name = "datt-oh"
-version = "0.3.8"
+version = "0.3.9"
 description = "Datt-Oh! — Datto RMM Agent Installer"
 authors = ["imthatguyhere"]
 edition = "2021"
